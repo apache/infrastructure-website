@@ -150,6 +150,8 @@ Infra can activate a [Subversion and Git integration with Jira tickets](svngit2j
 
 Apache supports and models continuous integration and continuous deployment, or _CI/CD_. The [ASF build and supported services](build-supported-services.html) page provides information about, and links to, the CI services the ASF provides and/or supports.
 
+Infra also has a <a href="http://ci-test.apache.org/" target="_blank">CI-metrics dashboard</a>. It provides information on project resource use and may expose patterns that indicate when resources are likely to be more available
+
 Other tools to consider:
 
 - <a href="https://travis-ci.org/" target="_blank">Travis CI</a>
