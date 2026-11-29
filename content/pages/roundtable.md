@@ -3,8 +3,8 @@ license: https://www.apache.org/licenses/LICENSE-2.0
 
 To provide a space for conversations on issues related to the ASF's infrastructure, Infra holds a monthly roundtable of free-flowing discussion.
 
-- The roundtable takes place on the first Wednesday of most months for an hour, usually starting at 1700 UTC, in a huddle on Slack's `#roundtable` channel in the ASF workspace.
-- Infra announces in advance the general topic for each month's meeting.
+- The roundtable takes place on the first Wednesday of most months, starting at 1700 or 1800 UTC depending on the time of year, in a huddle on Slack's `#roundtable` channel in the ASF workspace.
+- Starting in November 2026, the roundtables run 90 minutes, with a presentation by Infra and one by the Tooling team, plus time for general conversation.
 - The roundtables are available to anyone who can access the ASF workspace on Slack: basically, committers and Members.
 
 During the roundtable, people can either **speak or type** their comments. If you follow the chat screen only, with no audio, you will miss significant parts of the meeting. Turning on a webcam, on the other hand, is optional.
