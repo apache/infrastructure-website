@@ -2,7 +2,7 @@ title: Inside Infra November 2025
 date: '2025-11-24' 
 permalink: newsletter1125 layout: post
 
-**Welcome to *Inside Infra* for November, 2025*
+Welcome to *Inside Infra* for November, 2025
 
 ## Roundtable
 
