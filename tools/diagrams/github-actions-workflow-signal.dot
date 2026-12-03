@@ -1,0 +1,49 @@
+digraph workflow_signal {
+  graph [
+    bgcolor="white"
+    fontname="sans-serif"
+    nodesep="0.45"
+    ranksep="0.7"
+    pad="0.1"
+    rankdir="LR"
+  ]
+  node [
+    color="#555555"
+    fillcolor="white"
+    fontcolor="#111111"
+    fontname="sans-serif"
+    shape="box"
+    style="rounded,filled"
+  ]
+  edge [
+    color="#555555"
+    fontcolor="#111111"
+    fontname="sans-serif"
+  ]
+
+  event [
+    label="Pull request event\nopened, push, label or close"
+  ]
+  build [
+    label="CI workflow\npull_request\nread-only, no secrets"
+  ]
+  signal [
+    label="PR signal workflow\nubuntu-slim\npermissions: {}"
+  ]
+  artifacts [
+    label="Artifacts\nuntrusted data"
+  ]
+  run [
+    label="workflow_run\nruns on default branch"
+  ]
+  privileged [
+    label="Privileged job\nwrite token\nreviewed scripts"
+  ]
+
+  event -> build
+  event -> signal
+  build -> artifacts
+  artifacts -> run
+  signal -> run
+  run -> privileged
+}

@@ -45,4 +45,3 @@ license: https://www.apache.org/licenses/LICENSE-2.0
 
   - [Approving Jira account requests](jira-approve-account.html)
   - [Jira account retention policy](jira-account-retention-policy.html)
-
