@@ -1,8 +1,6 @@
 Title: Cryptography with OpenPGP
 license: https://www.apache.org/licenses/LICENSE-2.0
 
-
-
 - <a href="#introduction">Introduction</a>
 - <a href="#gnupg">Gnu Privacy Guard</a>
 - <a href="#generate-key">How to generate a strong key</a>
