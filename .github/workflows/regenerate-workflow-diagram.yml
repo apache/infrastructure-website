@@ -1,0 +1,48 @@
+name: Regenerate workflow diagram
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  regenerate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Install Graphviz
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes graphviz
+
+      - name: Regenerate SVG
+        run: tools/diagrams/generate-github-actions-workflow-run.sh
+
+      - name: Commit changed SVG
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if git diff --quiet -- \
+            content/images/github-actions-workflow-run.svg \
+            content/images/github-actions-workflow-signal.svg; then
+            echo "The generated SVG is already up to date."
+            exit 0
+          fi
+          branch="automation/regenerate-workflow-diagram-${GITHUB_RUN_ID}"
+          git switch --create "$branch"
+          git config user.name "GitHub Actions"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            content/images/github-actions-workflow-run.svg \
+            content/images/github-actions-workflow-signal.svg
+          git commit -m "Regenerate GitHub Actions workflow diagram"
+          git push --set-upstream origin "$branch"
+          gh pr create \
+            --base "$GITHUB_REF_NAME" \
+            --head "$branch" \
+            --title "Regenerate GitHub Actions workflow diagram" \
+            --body "Regenerated from tools/diagrams/github-actions-workflow-run.dot using Graphviz."
