@@ -1,0 +1,229 @@
+<!doctype html>
+<html class="no-js" lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="x-ua-compatible" content="ie=edge">
+    <link rel='shortcut icon' type='image/x-icon' href='/extra/favicon.ico' />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Replacing pull_request_target with workflow_run - Apache Infrastructure Website</title>
+<link href="/css/bootstrap.min.css" rel="stylesheet">
+<link href="/css/fontawesome.all.min.css" rel="stylesheet">
+<link href="/css/headerlink.css" rel="stylesheet">
+<script src="/highlight/highlight.min.js"></script>
+<!-- pagefind search -->
+<link href="/_pagefind/pagefind-ui.css" rel="stylesheet">
+<script src="/_pagefind/pagefind-ui.js" type="text/javascript"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', (event) => {
+      new PagefindUI({ element: "#pagefind-search" });
+  });
+  var pageTitle = '';
+  if(pageTitle === '404'){
+    window.addEventListener('DOMContentLoaded', (event) => {
+        new PagefindUI({ element: "#page-404-search" });
+    });
+  }
+</script>
+<!-- pagefind search box styling -->
+<style type="text/css">
+.search-form {
+	right: 0;
+	left: initial !important;
+        min-width: 25vw;
+	max-width: 90vw;
+	max-height: calc(95vh - 100px);
+	overflow: auto;
+	margin-top: 5px;
+}
+</style>
+  </head>
+  <body class="d-flex flex-column h-100">
+  <main class="flex-shrink-0">
+      <div>
+
+<!-- nav bar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top" aria-label="Fifth navbar example">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/"><img src="https://apache.org/images/feather.png" style="height: 32px;" alt="Apache Software Foundation oak leaf logo"/> Apache Infrastructure</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarADP" aria-controls="navbarADP" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarADP">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">About</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/infra-news.html">News</a></li>
+                        <li><a class="dropdown-item" href="/blog/">The Infrastructure Blog</a></li>
+                        <li><a class="dropdown-item" href="/roundtable.html">The Infrastructure Roundtable</a></li>
+                        <li><a class="dropdown-item" href="/team.html">About the team</a></li>
+                    </ul>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/policies.html">Policies</a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Services and Tools</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/services.html">Services and Tools</a></li>
+                        <li><a class="dropdown-item" href="https://blocky.apache.org/">Blocky</a></li>
+                        <li><a class="dropdown-item" href="https://whimsy.apache.org/roster/committer/" target="_blank">Committer Search</a></li>
+                        <li><a class="dropdown-item" href="https://infra.apache.org/tools/csp.html">Content Security Policy Builder</a></li>
+                        <li><a class="dropdown-item" href="https://app.datadoghq.com/account/login?next=%2Finfrastructure">DataDog</a></li>
+                    </ul>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Documentation</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/doc.html">Infra docs</a></li>
+                        <li><a class="dropdown-item" href="/present.html">Infra presentations</a></li>
+                    </ul>
+                </li>
+                  <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Contribute</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/hosting-external-agent.html">Host a Jenkins or Buildbot agent</a></li>
+                        <li><a class="dropdown-item" href="/infra-volunteer.html">Volunteer with Infra</a></li>
+
+                    </ul>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/stats.html">Status</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/contact.html">Contact Us</a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a href="#" class="nav-link dropdown-toggle d-none d-sm-inline-block" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-label="Search">
+                        <span class="fa-solid fa-magnifying-glass" aria-hidden="true"></span> Search</a>
+                    <ul class="search-form dropdown-menu">
+                        <li>
+                            <div id="pagefind-search" class="input-group" style="width: 100%; padding: 0 5px;"></div>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>    
+
+
+<!-- page contents -->
+<div id="contents">
+    <div class="bg-white p-5 rounded">
+        <div class="col-sm-8 mx-auto">
+          <h1>
+              Replacing pull_request_target with workflow_run
+          </h1>
+              <p>This page explains how to replace <code>pull_request_target</code> when a pull request workflow needs to comment, label or publish something, especially for pull requests from forks.</p>
+<p>The <a href="github-actions-policy.html#pull-request-safety">GitHub Actions Policy</a> <strong>MUST</strong> be followed. In particular, you <strong>MUST NOT</strong> use <code>pull_request_target</code> as a trigger on any action that exports confidential credentials or tokens.</p>
+<p>From November 2026, the <code>pull_request_target</code> trigger is disabled for ASF repositories. Use the three-workflow pattern below instead.</p>
+<h2 id="workflow-choice">1. Choose the workflow pattern<a class="headerlink" href="#workflow-choice" title="Permanent link">&para;</a></h2>
+<p>The safe replacement depends on whether the job needs credentials or writes back to GitHub:</p>
+<p><img alt="GitHub Actions pull request workflow choices" src="../images/github-actions-workflow-run.svg"/></p>
+<p>The editable Graphviz source is <a href="https://github.com/apache/infrastructure-website/blob/main/tools/diagrams/github-actions-workflow-run.dot"><code>github-actions-workflow-run.dot</code></a>. Regenerate the SVG from the repository root with <code>tools/diagrams/generate-github-actions-workflow-run.sh</code>.</p>
+<h3 id="signal-flow">How the signal pattern runs<a class="headerlink" href="#signal-flow" title="Permanent link">&para;</a></h3>
+<p>The build and signal workflows both end by notifying the privileged <code>workflow_run</code> workflow. Only the build produces artifacts, and the privileged workflow treats those artifacts as untrusted data.</p>
+<p><img alt="GitHub Actions signal workflow" src="../images/github-actions-workflow-signal.svg"/></p>
+<p>The editable Graphviz source for this chart is <a href="https://github.com/apache/infrastructure-website/blob/main/tools/diagrams/github-actions-workflow-signal.dot"><code>github-actions-workflow-signal.dot</code></a>.</p>
+<h2 id="migration">2. Migrate in three steps<a class="headerlink" href="#migration" title="Permanent link">&para;</a></h2>
+<p>Projects have used <code>pull_request_target</code> for jobs that need write access in response to a pull request from a fork: commenting on the pull request, labelling it, or publishing something built from it. Do all of these without <code>pull_request_target</code> by splitting the work across three workflows so that no privileged job ever runs, or even sees, code from the pull request.</p>
+<ol>
+<li><strong>Build in <code>pull_request</code>, and only produce artifacts.</strong> The existing CI workflow runs on <code>pull_request</code>. It runs the pull request's code with a read-only token and no secrets, and uploads whatever the privileged step needs (a built site, a report, a JSON summary) with <code>actions/upload-artifact</code>. It does nothing else.</li>
+<li><strong>Add a signal workflow for events that do not start a build.</strong> If the privileged step must also react to events such as a label being added or a pull request being closed, add a small <code>pull_request</code> workflow that does nothing. It has <code>permissions: {}</code>, checks nothing out and runs one <code>echo</code>. Its only purpose is to complete, which tells the privileged workflow that something happened to a pull request.</li>
+<li><strong>Do the privileged work in <code>workflow_run</code>.</strong> This starts when the build workflow or the signal workflow completes. GitHub always runs <code>workflow_run</code> from the default branch, so its code is your reviewed code, never the contributor's. This workflow may hold a write token. It downloads the artifacts produced by the build and comments, labels or publishes.</li>
+</ol>
+<p>The signal workflow:</p>
+<pre><code class="language-yaml">name: "PR signal"
+on:
+  pull_request:
+    types: [opened, reopened, labeled, unlabeled, closed]
+permissions: {}
+jobs:
+  signal:
+    runs-on: ubuntu-slim
+    steps:
+      - run: echo "pr-privileged.yml runs when this workflow completes"
+</code></pre>
+<p>The privileged workflow:</p>
+<pre><code class="language-yaml">name: "PR privileged actions"
+on:
+  workflow_run:
+    workflows: ["CI", "PR signal"]   # name the workflows explicitly
+    types: [completed]
+permissions: {}
+jobs:
+  act:
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read          # download the build's artifacts
+      pull-requests: write   # comment on and label pull requests
+    steps:
+      - uses: actions/checkout@&lt;sha&gt;   # the default branch, never the PR
+        with:
+          persist-credentials: false
+      - name: Find the pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad head sha"; exit 1; }
+          PR=$(gh pr list -R "$REPO" --state open --search "$HEAD_SHA" \
+                 --json number,headRefOid \
+                 --jq ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -n1)
+          echo "number=$PR" &gt;&gt; "$GITHUB_OUTPUT"
+      - if: steps.pr.outputs.number != ''
+        run: ./scripts/pr-privileged.sh   # from the default branch
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+</code></pre>
+<p>The privileged job stays on a standard runner because it checks out reviewed code and may download artifacts or run a publishing script. Use <code>ubuntu-slim</code> for the signal job because it only runs one command and does not need a VM or Docker.</p>
+<h2 id="workflow-run-rules">3. Secure the privileged workflow<a class="headerlink" href="#workflow-run-rules" title="Permanent link">&para;</a></h2>
+<p>The pattern is safer because the privileged workflow never relies on the code of the pull request. It receives no checkout, no scripts and no build steps from it; only data. You never need to review the build workflow, which may be large and changes in every pull request, to know what the privileged job will do; you only need to review a small workflow and script on the default branch.</p>
+<p>When using this pattern you <strong>MUST</strong> follow these rules:</p>
+<ul>
+<li>Never check out, build or execute code from the pull request in the <code>workflow_run</code> workflow. Check out the default branch only.</li>
+<li>Treat the downloaded artifacts as untrusted data, not code. Never execute them, <code>source</code> them or install them. Validate their contents (expected files, sizes, formats) before using them, and extract them outside the workspace so they cannot overwrite your scripts.</li>
+<li>Never interpolate values from the triggering event, such as <code>${{ github.event.workflow_run.head_branch }}</code>, a pull request title or a comment body, into a <code>run:</code> block. Pass only IDs (the run ID, the head commit SHA, a pull request number) through <code>env:</code>, and derive everything else from the GitHub API.</li>
+<li>List the triggering workflows explicitly in <code>workflows:</code> and check <code>github.event.workflow_run.event == 'pull_request'</code>.</li>
+<li>Set <code>permissions: {}</code> at the top level and grant each job only the scopes it needs.</li>
+</ul>
+<p>A complete example that publishes website previews of pull requests, including from forks, is in the Apache Magpie website repository:</p>
+<ul>
+<li><a href="https://github.com/apache/magpie-site/blob/main/.github/workflows/build.yml" target="_blank">build.yml</a>: builds the site and uploads it as an artifact</li>
+<li><a href="https://github.com/apache/magpie-site/blob/main/.github/workflows/preview-signal.yml" target="_blank">preview-signal.yml</a>: the signal workflow</li>
+<li><a href="https://github.com/apache/magpie-site/blob/main/.github/workflows/preview-publish.yml" target="_blank">preview-publish.yml</a>: the privileged workflow that publishes the preview</li>
+</ul>
+<h2 id="finding-pr-number">4. Find the pull request number<a class="headerlink" href="#finding-pr-number" title="Permanent link">&para;</a></h2>
+<p>The <code>workflow_run</code> event gives you the build's run ID directly, as <code>github.event.workflow_run.id</code>, but not a usable pull request number. The event's <code>pull_requests</code> array is empty when the pull request comes from a fork, which is the case this pattern exists for. Find the pull request from the commit that was built instead, as the "Find the pull request" step in the privileged workflow above does:</p>
+<ul>
+<li><code>github.event.workflow_run.head_sha</code> is the commit the triggering workflow ran on. GitHub sets it, so the pull request cannot forge it. Pass it to the step through <code>env:</code>, never inline in the <code>run:</code> block, and check that it is 40 hexadecimal characters before using it.</li>
+<li><code>gh pr list --search &lt;sha&gt;</code> finds pull requests from forks as well as from branches of the repository. The <code>select(.headRefOid == &hellip;)</code> filter keeps only a pull request whose current head is exactly that commit, because the search also matches pull requests that only contain the commit somewhere in their history.</li>
+<li>An empty result is normal: it usually means the author pushed again after this build started, and the newer push triggers its own run. Skip the privileged step, as the example's <code>if:</code> does.</li>
+<li>A merged or closed pull request is no longer open, so for <code>closed</code> events use <code>--state all</code> instead of <code>--state open</code>.</li>
+</ul>
+<p>If your script only has a run ID, for example from a manual re-run, look up the commit first with <code>gh run view "$RUN_ID" --json headSha --jq .headSha</code> and then search for the pull request in the same way.</p>
+
+        </div>
+      </div>
+    </div>    
+    <!-- footer -->
+    <div class="row">
+      <div class="large-12 medium-12 columns">
+        <p style="font-style: italic; font-size: 0.8rem; text-align: center;">
+          Copyright 2026, <a href="https://www.apache.org/">The Apache Software Foundation</a>, Licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.<br/>
+          Apache&reg; and the Apache logo are trademarks of The Apache Software Foundation.
+        </p>
+      </div>
+    </div>
+    <script type="application/ecmascript" src="/js/bootstrap.bundle.min.js" integrity="sha384-OERcA2EqjJCMA+/3y+gxIOqMEjwtxJY7qPCqsdltbNJuaOe923+mo//f6V8Qbsw3"></script>      </div>
+  </main>
+    <script>hljs.initHighlightingOnLoad();</script>
+  </body>
+</html>

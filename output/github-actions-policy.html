@@ -118,126 +118,55 @@
           </h1>
               <p>This page documents the policies for using <a href="github-actions-secrets.html">GitHub Actions</a> at the Apache Software Foundation.</p>
 <p>For details on the use of requirement level terms, see the <a href="https://www.ietf.org/rfc/rfc2119.txt" target="_blank">requirements levels</a> standard.</p>
-<p>For additional advice on how to use this feature safely, see <a href="https://cwiki.apache.org/confluence/display/BUILDS/GitHub+Actions+Security" target="_blank">GitHub Actions Security</a>.</p>
-<h2>Dependabot</h2>
+<p>Use this page as a checklist when adding or reviewing GitHub Actions:</p>
+<ol>
+<li><a href="#dependencies">Set up dependency management</a>.</li>
+<li><a href="#resources">Check resource use</a>.</li>
+<li><a href="#pull-request-safety">Review pull request safety</a>.</li>
+<li><a href="#actions">Pin external actions</a>.</li>
+<li><a href="#other-settings">Review runners, publishing and contributor settings</a>.</li>
+</ol>
+<p>For additional advice on using this feature safely, see <a href="https://cwiki.apache.org/confluence/display/BUILDS/GitHub+Actions+Security" target="_blank">GitHub Actions Security</a>.</p>
+<h2 id="dependencies">1. Set up dependency management<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h2>
 <p>All repositories using GitHub Actions <strong>must</strong> have automatic dependency management in place using one of these tools:</p>
 <ul>
 <li><a href="https://docs.github.com/en/code-security/tutorials/secure-your-dependencies/dependabot-quickstart-guide" target="_blank">GitHub Dependabot</a> for the <a href="https://docs.github.com/en/code-security/reference/supply-chain-security/supported-ecosystems-and-repositories#github-actions" target="_blank"><code>github-actions</code> ecosystem</a></li>
 <li><a href="https://docs.renovatebot.com/getting-started/running/#forking-renovate-app" target="_blank">Forking Renovate</a> using the <a href="https://docs.renovatebot.com/modules/manager/github-actions/" target="_blank">GitHub actions manager</a></li>
 </ul>
 <p>See the <a href="dependabot.html">Dependabot</a> page for how to configure it, including <a href="dependabot.html#group-security-updates">grouping security updates</a> so that a burst of advisories does not turn into a burst of CI runs.</p>
-<h2>Resource use</h2>
-<p>Due to misconfigurations in their builds, some projects have been using unsupportable numbers of <a href="github-actions-secrets.html">GitHub Actions</a>. As part of fixing this situation, Infra has established a policy for GitHub Actions use:</p>
+<h2 id="resources">2. Check resource use<a class="headerlink" href="#resources" title="Permanent link">&para;</a></h2>
+<p>Due to misconfigurations in their builds, some projects have been using unsupportable numbers of <a href="github-actions-secrets.html">GitHub Actions</a>. As part of fixing this situation, Infra has established these limits:</p>
 <ul>
-<li>All workflows&nbsp;<strong>MUST</strong>&nbsp;have a job concurrency level less than or equal to 20. This means a workflow cannot have more than 20 jobs running at the same time across all matrices.</li>
-<li>All workflows&nbsp;<strong>SHOULD</strong>&nbsp;have a job concurrency level less than or equal to 15. Just because 20 is the max, doesn't mean you should strive for 20.</li>
-<li>The average number of minutes a project uses <em>per calendar week</em>&nbsp;<strong>MUST NOT</strong>&nbsp;exceed the equivalent of 25 full-time runners (250,000 minutes, or 4,200 hours).</li>
-<li>The average number of minutes a project uses <em>in&nbsp;any consecutive five-day period</em>&nbsp;<strong>MUST NOT</strong>&nbsp;exceed the equivalent of 30 full-time runners (216,000 minutes, or 3,600 hours).</li>
+<li>All workflows <strong>MUST</strong> have a job concurrency level less than or equal to 20. This means a workflow cannot have more than 20 jobs running at the same time across all matrices.</li>
+<li>All workflows <strong>SHOULD</strong> have a job concurrency level less than or equal to 15. Just because 20 is the maximum does not mean you should strive for 20.</li>
+<li>The average number of minutes a project uses <em>per calendar week</em> <strong>MUST NOT</strong> exceed the equivalent of 25 full-time runners (250,000 minutes, or 4,200 hours).</li>
+<li>The average number of minutes a project uses <em>in any consecutive five-day period</em> <strong>MUST NOT</strong> exceed the equivalent of 30 full-time runners (216,000 minutes, or 3,600 hours).</li>
 </ul>
 <p>Projects whose builds consistently cross the maximum use limits will lose their access to GitHub Actions until they fix their build configurations.</p>
 <p><strong>Note</strong>: Projects should review these recommended practices from Git: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/430408443/GitHub+Actions+Recommended+Practices" target="_blank">cwiki.apache.org/confluence/spaces/INFRA/pages/430408443/GitHub+Actions+Recommended+Practices</a>.</p>
 <p>Runners are a shared resource, so a project can slow every other project down while staying inside these limits. For why queues build up and what your project can do to reduce its share of the load, see <a href="services.html#github-actions">GitHub Actions</a> on the Services and Tools page.</p>
-<h2>Avoid using the 'pull_request_target' trigger</h2>
-<p>You <strong>MUST NOT</strong> use <code>pull_request_target</code> as a trigger on <strong>ANY</strong> action that exports <strong>ANY</strong> confidential credentials or tokens such as <code>GITHUB_TOKEN</code> or <code>NPM_TOKEN</code>. An explantion of the risks related to this trigger, and the very limited circumstances in which it may be used, is at <a href="https://cwiki.apache.org/confluence/display/INFRA/GHA-dangers+of+pull_request_target" target="_blank">/cwiki.apache.org/confluence/display/INFRA/GHA-dangers+of+pull_request_target</a>.</p>
-<h3>A safer replacement for <code>pull_request_target</code></h3>
-<p>From November 2026, the <code>pull_request_target</code> trigger is disabled for ASF repositories. Projects still using it should migrate to the pattern below.</p>
-<p>Projects have used <code>pull_request_target</code> for jobs that need write access in response to a pull request from a fork: commenting on the pull request, labelling it, or publishing something built from it (a website preview, a test report, a coverage summary). You can do all of these without <code>pull_request_target</code> by splitting the work across three workflows so that no privileged job ever runs, or even sees, code from the pull request.</p>
-<ol>
-<li><strong>Build in <code>pull_request</code>, and only produce artifacts.</strong> The existing CI workflow runs on <code>pull_request</code>. It runs the pull request's code with a read-only token and no secrets, and uploads whatever the privileged step needs (a built site, a report, a JSON summary) with <code>actions/upload-artifact</code>. It does nothing else.</li>
-<li><strong>Add a "signal" workflow for events that do not start a build.</strong> If the privileged step must also react to events such as a label being added or a pull request being closed, add a small <code>pull_request</code> workflow that does nothing. It has <code>permissions: {}</code>, checks nothing out and runs one <code>echo</code>. Its only purpose is to complete, which tells the privileged workflow that something happened to a pull request.</li>
-<li><strong>Do the privileged work in <code>workflow_run</code></strong>, which starts when the build workflow or the signal workflow completes. GitHub always runs <code>workflow_run</code> from the <strong>default branch</strong>, so its code is your reviewed code, never the contributor's. This workflow may hold a write token. It downloads the artifacts produced by the build and comments, labels or publishes.</li>
-</ol>
-<p>The signal workflow:</p>
-<pre><code class="language-yaml">name: "PR signal"
-on:
-  pull_request:
-    types: [opened, reopened, labeled, unlabeled, closed]
-permissions: {}
-jobs:
-  signal:
-    runs-on: ubuntu-latest
-    steps:
-      - run: echo "pr-privileged.yml runs when this workflow completes"
-</code></pre>
-<p>The privileged workflow:</p>
-<pre><code class="language-yaml">name: "PR privileged actions"
-on:
-  workflow_run:
-    workflows: ["CI", "PR signal"]   # name the workflows explicitly
-    types: [completed]
-permissions: {}
-jobs:
-  act:
-    if: github.event.workflow_run.event == 'pull_request'
-    runs-on: ubuntu-latest
-    permissions:
-      actions: read          # download the build's artifacts
-      pull-requests: write   # comment on and label pull requests
-    steps:
-      - uses: actions/checkout@&lt;sha&gt;   # the default branch, never the PR
-        with:
-          persist-credentials: false
-      - name: Find the pull request
-        id: pr
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
-        run: |
-          [[ "$HEAD_SHA" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::bad head sha"; exit 1; }
-          PR=$(gh pr list -R "$REPO" --state open --search "$HEAD_SHA" \
-                 --json number,headRefOid \
-                 --jq ".[] | select(.headRefOid == \"$HEAD_SHA\") | .number" | head -n1)
-          echo "number=$PR" &gt;&gt; "$GITHUB_OUTPUT"
-      - if: steps.pr.outputs.number != ''
-        run: ./scripts/pr-privileged.sh   # from the default branch
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ steps.pr.outputs.number }}
-          RUN_ID: ${{ github.event.workflow_run.id }}
-</code></pre>
-<p>The pattern is safer because the privileged workflow never relies on the code of the pull request. It receives no checkout, no scripts and no build steps from it; only data. You never need to review the build workflow, which may be large and changes in every pull request, to know what the privileged job will do; you only need to review a small workflow and script on the default branch.</p>
-<p>When using this pattern you <strong>MUST</strong> follow these rules:</p>
-<ul>
-<li>Never check out, build or execute code from the pull request in the <code>workflow_run</code> workflow. Check out the default branch only.</li>
-<li>Treat the downloaded artifacts as untrusted data, not code. Never execute them, <code>source</code> them or install them. Validate their contents (expected files, sizes, formats) before using them, and extract them outside the workspace so they cannot overwrite your scripts.</li>
-<li>Never interpolate values from the triggering event, such as <code>${{ github.event.workflow_run.head_branch }}</code>, a pull request title or a comment body, into a <code>run:</code> block. Pass only IDs (the run ID, the head commit SHA, a pull request number) through <code>env:</code>, and derive everything else from the GitHub API.</li>
-<li>List the triggering workflows explicitly in <code>workflows:</code> and check <code>github.event.workflow_run.event == 'pull_request'</code>.
-Set <code>permissions: {}</code> at the top level and grant each job only the scopes it needs.</li>
-</ul>
-<p>A complete example that publishes website previews of pull requests, including from forks, is in the Apache Magpie website repository:</p>
-<ul>
-<li><a href="https://github.com/apache/magpie-site/blob/main/.github/workflows/build.yml" target="_blank">build.yml</a>: builds the site and uploads it as an artifact</li>
-<li><a href="https://github.com/apache/magpie-site/blob/main/.github/workflows/preview-signal.yml" target="_blank">preview-signal.yml</a>: the signal workflow</li>
-<li><a href="https://github.com/apache/magpie-site/blob/main/.github/workflows/preview-publish.yml" target="_blank">preview-publish.yml</a>: the privileged workflow that publishes the preview</li>
-</ul>
-<h4>Finding the pull request number</h4>
-<p>The <code>workflow_run</code> event gives you the build's run ID directly, as <code>github.event.workflow_run.id</code>, but not a usable pull request number. The event's <code>pull_requests</code> array is empty when the pull request comes from a fork, which is the case this pattern exists for. Find the pull request from the commit that was built instead, as the "Find the pull request" step in the privileged workflow above does:</p>
-<ul>
-<li><code>github.event.workflow_run.head_sha</code> is the commit the triggering workflow ran on. GitHub sets it, so the pull request cannot forge it. Pass it to the step through <code>env:</code>, never inline in the <code>run:</code> block, and check that it is 40 hexadecimal characters before using it.</li>
-<li><code>gh pr list --search &lt;sha&gt;</code> finds pull requests from forks as well as from branches of the repository. The <code>select(.headRefOid == &hellip;)</code> filter keeps only a pull request whose current head is exactly that commit, because the search also matches pull requests that only contain the commit somewhere in their history.</li>
-<li>An empty result is normal: it usually means the author pushed again after this build started, and the newer push triggers its own run. Skip the privileged step, as the example's <code>if:</code> does.</li>
-<li>A merged or closed pull request is no longer open, so for <code>closed</code> events use <code>--state all</code> instead of <code>--state open</code>.</li>
-</ul>
-<p>If your script only has a run ID, for example from a manual re-run, look up the commit first with <code>gh run view "$RUN_ID" --json headSha --jq .headSha</code> and then search for the pull request in the same way.</p>
-<h2>External actions</h2>
+<h2 id="pull-request-safety">3. Review pull request safety<a class="headerlink" href="#pull-request-safety" title="Permanent link">&para;</a></h2>
+<p>You <strong>MUST NOT</strong> use <code>pull_request_target</code> as a trigger on <strong>ANY</strong> action that exports <strong>ANY</strong> confidential credentials or tokens such as <code>GITHUB_TOKEN</code> or <code>NPM_TOKEN</code>. An <a href="https://cwiki.apache.org/confluence/display/INFRA/GHA-dangers+of+pull_request_target" target="_blank">explanation of the risks related to this trigger</a>, and the very limited circumstances in which it may be used, is available on the Apache wiki.</p>
+<p>From November 2026, the <code>pull_request_target</code> trigger is disabled for ASF repositories. Projects still using it should follow the <a href="github-actions-workflow-run.html">three-workflow replacement for <code>pull_request_target</code></a>.</p>
+<h2 id="actions">4. Pin external actions<a class="headerlink" href="#actions" title="Permanent link">&para;</a></h2>
 <p>You <strong>MAY</strong> use all actions internal to the <code>apache/*</code>, <code>github/*</code> and <code>actions/*</code> namespaces without restrictions.</p>
 <p>You <strong>MUST</strong> pin all external actions to the specific git hash (SHA1) of the action that has been reviewed for use by the project. For instance, you <strong>MUST</strong> pin <code>foobar/baz-action@8843d7f92416211de9ebb963ff4ce28125932878</code>.</p>
-<h2>Using self-hosted runners with GitHub Actions</h2>
+<h2 id="other-settings">5. Review runners, publishing and contributor settings<a class="headerlink" href="#other-settings" title="Permanent link">&para;</a></h2>
+<h3 id="self-hosted-runners">Self-hosted runners<a class="headerlink" href="#self-hosted-runners" title="Permanent link">&para;</a></h3>
 <p>See this guidance on <a href="https://cwiki.apache.org/confluence/display/INFRA/GitHub+-+self-hosted+runners" target="_blank">GitHub - self-hosted runners</a>.</p>
-<h2>Pushing commits to repositories</h2>
+<h3 id="pushing-commits">Pushing commits to repositories<a class="headerlink" href="#pushing-commits" title="Permanent link">&para;</a></h3>
 <p>In general, only committers <strong>MAY</strong> push commits to repositories.</p>
 <p>Automated services such as GitHub Actions (and Jenkins, BuildBot, etc.) <strong>MAY</strong> work on website content and other non-released data such as documentation and convenience binaries.
 Automated services <strong>MUST NOT</strong> push data to a repository or branch that is subject to official release as a software package by the project, <strong>unless</strong> the project secures specific prior authorization of the workflow from Infrastructure.</p>
-<h2>Non-committer contributors and GitHub Actions</h2>
+<h3 id="non-committers">Non-committer contributors and GitHub Actions<a class="headerlink" href="#non-committers" title="Permanent link">&para;</a></h3>
 <p>GitHub provides an option to allow a non-committer contributor to use GitHub Actions if a previous pull request by that person has been approved. This raises security concerns, and could cause issues with overall use of GitHub Actions.</p>
 <p>The default for this option is to &ldquo;always require approval for external contributors&rdquo;.</p>
 <p>Projects that have a strong desire to use the &ldquo;only require approval first time&rdquo; option should open a Jira ticket with Infra and provide the following information:</p>
 <ul>
 <li>The name(s) of the repo(s) concerned.</li>
-<li>A link to a mailing list discussion showing a consensus vote by the PMC noting, that they affirm that they will actively monitor their workflows for abuse, and that they will act accordingly if and when abuse is detected. Failure to carry out such monitoring and addressing of abuse may result in the workflow settings being switched back to "always require approval for external contributors".</li>
+<li>A link to a mailing list discussion showing a consensus vote by the PMC noting that they affirm they will actively monitor their workflows for abuse, and that they will act accordingly if and when abuse is detected. Failure to carry out such monitoring and addressing of abuse may result in the workflow settings being switched back to &ldquo;always require approval for external contributors&rdquo;.</li>
 </ul>
-<h2>Submitting a GitHub Action for approval</h2>
+<h3 id="action-approval">Details on submitting a GitHub Action for approval<a class="headerlink" href="#action-approval" title="Permanent link">&para;</a></h3>
 <p>The README file at <a href="https://github.com/apache/infrastructure-actions" target="_blank">github.com/apache/infrastructure-actions</a> has a detailed guide for how to add or update a GitHub Action.</p>
 
         </div>
