@@ -1,0 +1,44 @@
+digraph workflow {
+  graph [
+    bgcolor="white"
+    fontname="sans-serif"
+    nodesep="0.45"
+    ranksep="0.7"
+    pad="0.1"
+    rankdir="LR"
+  ]
+  node [
+    color="#555555"
+    fillcolor="white"
+    fontcolor="#111111"
+    fontname="sans-serif"
+    shape="box"
+    style="rounded,filled"
+  ]
+  edge [
+    color="#555555"
+    fontcolor="#111111"
+    fontname="sans-serif"
+  ]
+
+  pr [
+    label="pull_request\nbuild, no secrets"
+  ]
+  no_privileged [
+    label="No privileged work\nuse build result"
+  ]
+  needs_write [
+    label="Needs write access?\nuse workflow_run"
+  ]
+  read_only [
+    label="Read-only result\ndone in PR job"
+  ]
+  privileged [
+    label="Default branch\nprivileged job"
+  ]
+
+  pr -> no_privileged
+  pr -> needs_write
+  no_privileged -> read_only
+  needs_write -> privileged
+}
