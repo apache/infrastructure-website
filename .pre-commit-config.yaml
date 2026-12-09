@@ -5,3 +5,11 @@ repos:
       - id: markdownlint-cli2
         files: ^content/
         exclude: ^content/theme/
+  - repo: local
+    hooks:
+      - id: check-blog-metadata
+        name: Check blog slugs and newsletter dates
+        entry: python3 tools/check_blog_metadata.py
+        language: system
+        files: ^content/blog/
+        pass_filenames: false

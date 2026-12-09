@@ -1,5 +1,5 @@
 title: Inside Infra November 2026 
-date: '2025-11-26' 
+date: '2026-11-26' 
 permalink: newsletter1126 layout: post
 
 ## Welcome to Inside Infra for November, 2026
