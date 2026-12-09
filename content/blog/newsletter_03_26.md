@@ -1,4 +1,4 @@
-title: Inside Infra March 2025 
+title: Inside Infra March 2026 
 date: '2026-03-20' 
 permalink: newsletter0326 layout: post
 
