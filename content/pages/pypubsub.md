@@ -1,12 +1,12 @@
 Title: Subscribe to Apache Software Foundation infrastructure events
 license: https://www.apache.org/licenses/LICENSE-2.0
 
-The ASF employs a plain-text publisher/subscriber service called **PyPubSub**, at `pubsub.apache.org:2069`, which lists most events that happen within the Foundation's infrastructure.
+The ASF employs a plain-text publisher/subscriber service called **[PyPubSub](https://github.com/apache/infrastructure-pypubsub)**, at `pubsub.apache.org:2069`, which lists most events that happen within the Foundation's infrastructure.
 
-Currently, the service streams the following events:
+Currently, [the service](https://github.com/apache/infrastructure-p6/tree/production/modules/pypubsub) streams the following events:
 
-* Subversion commits
-* Git commits and pushes
+* Subversion commits (through its [hook](https://github.com/apache/infrastructure-p6/blob/production/modules/subversion_server/files/pubsub/commit-hook.py))
+* Git commits and pushes (throught its [gitbox hook](https://github.com/apache/infrastructure-p6/blob/production/modules/gitbox/files/asfgit/package/hooks/pypubsub.py))
 * Emails to publicly archived lists
 * JIRA updates
 * Pull Requests and Issues from GitHub
@@ -246,5 +246,5 @@ To learn more, or just get some questions answered, please contact us at `users@
 
 ## Acknowledgements
 
-PyPubSub is based on [SvnPubSub](https://paul.querna.org/articles/2010/10/22/evolution-of-apaches-websites/)
+[PyPubSub](https://github.com/apache/infrastructure-pypubsub) is based on [SvnPubSub](https://paul.querna.org/articles/2010/10/22/evolution-of-apaches-websites/)
 and <a href="https://github.com/Humbedooh/gitpubsub/blob/master/README.md" target="_blank">gitpubsub</a>. We wish to thank the Subversion project for building the precursor to this service.
