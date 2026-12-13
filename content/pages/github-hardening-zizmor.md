@@ -9,7 +9,7 @@ The other workflow hardenings, such as [a read-only token](github-hardening-toke
 
 After the change:
 
-* A pull request that adds an unpinned action, a `${{ github.event... }}` expression inside a `run:` block, a write permission at the top of a workflow, or a checkout without `persist-credentials: false` fails a required check. It cannot be merged until the problem is fixed or a committer explicitly accepts it.
+* A pull request that adds an unpinned action, a `${{ github.event... }}` expression inside a `run:` block, a write permission at the top of a workflow, or a checkout without `persist-credentials: false` fails a required check (with zizmor's default settings, which fail on findings of any severity). It cannot be merged until the problem is fixed or a committer explicitly accepts it.
 * Contributors see the same findings locally, from the hook, before they push.
 * The check only reads the repository. It runs with a read-only token and no secrets, so it is safe to run on every pull request, including pull requests from forks.
 
@@ -82,9 +82,9 @@ No step needs Infra.
             run: pipx run --spec zizmor==1.33.1 zizmor --offline .
     ```
 
-    Do not add `branches:` or `paths:` filters to `pull_request`. A required check that does not start leaves the pull request waiting forever; a `branches:` filter matches the base branch, so it skips pull requests stacked on other branches.
+    Do not add `branches:` or `paths:` filters to `pull_request`. When a filter stops the workflow from starting, its required check never reports, and the pull request waits for it forever. A `paths:` filter does this to every pull request that does not touch a workflow.
 
-    `--offline` skips the audits that call the GitHub API. To run those too, such as `impostor-commit`, which checks that a pinned SHA really belongs to the action's repository, drop `--offline`, add `actions: read` to the job's permissions, and pass the token to the step:
+    `--offline` skips the audits that call the GitHub API. (zizmor also runs offline when no `GH_TOKEN` is set, which is why the local hook needs no flag.) To run those audits too, such as `impostor-commit`, which checks that a pinned SHA really belongs to the action's repository, drop `--offline` and pass the token to the step. The job's `contents: read` is enough:
 
     ```yaml
           - name: "Run zizmor"
@@ -95,9 +95,9 @@ No step needs Infra.
 
     If the repository already runs its hooks in CI, as the `prek` workflow of apache/airflow-ci-infra does, the hook from step 2 already runs there and a separate job is optional.
 
-    You can also use the <a href="https://github.com/zizmorcore/zizmor-action" target="_blank">zizmor action</a>, which is on the ASF allow list. It runs zizmor in Docker, so it does not work on `ubuntu-slim`. By default it uploads the results to code scanning, which needs `security-events: write`; set `advanced-security: false` to keep the job read-only and fail it on findings instead.
+    You can also use the <a href="https://github.com/zizmorcore/zizmor-action" target="_blank">zizmor action</a>, pinned to one of the commits on the ASF allow list. By default it uploads the results to code scanning, which needs `security-events: write`; set `advanced-security: false` to keep the job read-only and fail it on findings instead.
 
-4. **Project:** Make the job a required status check on the default branch, so a pull request with findings cannot be merged. The check's name is the job's `name:`, here `zizmor`. See [Require CI checks and use auto-merge safely](github-hardening-required-checks.html) for the `.asf.yaml` ruleset that requires it.
+4. **Project:** Make the job a required status check on the default branch, so a pull request with findings cannot be merged. If your CI has a gate job that sums up the other jobs, add `zizmor` to the gate's `needs:`. If it has none, require the check by name: the job's `name:`, here `zizmor`. See [Require CI checks and use auto-merge safely](github-hardening-required-checks.html) for the `.asf.yaml` ruleset that requires it.
 
 5. **Project:** Keep zizmor current. New releases add audits, so a newer version can report findings in workflows that passed before; update it in its own pull request. Dependabot's `pre-commit` ecosystem proposes new hook versions, as in apache/airflow-ci-infra, and `prek autoupdate --freeze` does the same by hand. Update the version in the CI job at the same time, so the hook and the check agree.
 
@@ -114,4 +114,4 @@ No step needs Infra.
 * <a href="https://github.com/apache/magpie/blob/main/.github/workflows/zizmor.yml" target="_blank">zizmor.yml</a> in Apache Magpie runs zizmor with online audits on every pull request, <a href="https://github.com/apache/magpie/blob/main/.github/workflows/labeler.yml" target="_blank">labeler.yml</a> shows an ignore comment with its reason, and its <a href="https://github.com/apache/magpie/blob/main/.asf.yaml" target="_blank">.asf.yaml</a> makes `zizmor` a required check.
 * apache/airflow-ci-infra runs the hook from its <a href="https://github.com/apache/airflow-ci-infra/blob/main/.pre-commit-config.yaml" target="_blank">.pre-commit-config.yaml</a> in the <a href="https://github.com/apache/airflow-ci-infra/blob/main/.github/workflows/prek.yml" target="_blank">prek workflow</a>, which its <a href="https://github.com/apache/airflow-ci-infra/blob/main/.asf.yaml" target="_blank">.asf.yaml</a> requires on `main`.
 
-Apache Magpie's <a href="https://github.com/apache/magpie/tree/main/plugins/magpie-repo-health/skills/workflow-security-audit" target="_blank">`workflow-security-audit`</a> skill runs zizmor on one repository, a list of repositories or a whole GitHub organisation, and reports the findings grouped and prioritised, without changing anything.
+Apache Magpie's <a href="https://github.com/apache/magpie/tree/main/plugins/magpie-repo-health/skills/workflow-security-audit" target="_blank">`workflow-security-audit`</a> skill runs zizmor on one repository, a list of repositories or a whole GitHub organization, and reports the findings grouped and prioritised, without changing anything.
