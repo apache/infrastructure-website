@@ -25,6 +25,7 @@ Here are resources that may help you navigate the ASF's infrastructure and polic
 - <a href="https://github.com/apache/infrastructure-asfyaml/blob/main/README.md" target="_blank">.asf.yaml features for Git repositories</a>
 - [GitHub Actions and Secrets](github-actions-secrets.html)
   - [GitHub Actions policy](github-actions-policy.html)
+  - [Hardening your GitHub repositories](github-hardening.html)
   - [Shared runner queues and how to reduce your load](services.html#github-actions)
 - [Dependabot for dependency management](dependabot.html)
 

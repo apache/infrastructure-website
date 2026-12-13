@@ -13,7 +13,7 @@ Use this page as a checklist when adding or reviewing GitHub Actions:
 4. [Pin external actions](#actions).
 5. [Review runners, publishing and contributor settings](#other-settings).
 
-For additional advice on using this feature safely, see <a href="https://cwiki.apache.org/confluence/display/BUILDS/GitHub+Actions+Security" target="_blank">GitHub Actions Security</a>.
+For additional advice on using this feature safely, see <a href="https://cwiki.apache.org/confluence/display/BUILDS/GitHub+Actions+Security" target="_blank">GitHub Actions Security</a>. For changes that go further than this policy, see [Hardening your GitHub repositories](github-hardening.html).
 
 <h2 id="dependencies">1. Set up dependency management<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h2>
 
