@@ -69,6 +69,8 @@ Every secret and every third-party service that receives a token has a known pur
 
 Workflows reach cloud accounts through GitHub's OpenID Connect identity instead of stored access keys. The cloud trust policy names the repository, the branch or environment and the audience, so only the reviewed workflow can assume the role, and the credentials it gets expire on their own.
 
+See [Use short-lived cloud credentials through OIDC](github-hardening-oidc.html).
+
 <h3 id="infrastructure-as-code">Manage CI cloud resources as code<a class="headerlink" href="#infrastructure-as-code" title="Permanent link">&para;</a></h3>
 
 **Done by:** the project.
