@@ -3,7 +3,7 @@ license: https://www.apache.org/licenses/LICENSE-2.0
 
 This page lists the changes a project can make to protect its GitHub repositories, its CI credentials and its releases. Each one limits what a mistake, a malicious pull request or a leaked credential can do. They are independent of each other: you can adopt them one at a time, in any order, and each one helps on its own.
 
-Each hardening has its own page with examples, an explanation of why the change is safe, step-by-step instructions, and a link to a repository that already uses it, in Apache Airflow, its related repositories or Apache Magpie.
+Each hardening has its own page with examples, an explanation of why the change is safe, step-by-step instructions, and a link to a repository that already uses it, in Apache Airflow and its related repositories (such as airflow-ci-infra) or in Apache Magpie.
 
 The [GitHub Actions Policy](github-actions-policy.html) **MUST** be followed in every case. The hardenings below go further than the policy: none of them is required, but each one closes a gap that the policy alone leaves open.
 
@@ -13,15 +13,15 @@ Each page marks every step as done either by the **project** (committers and the
 
 <h3 id="branch-rulesets">Protect the default branch with rulesets<a class="headerlink" href="#branch-rulesets" title="Permanent link">&para;</a></h3>
 
-**Done by:** the project.
+**Done by:** the project, and ASF Infra only to repair a release tag or when a ruleset is not applied.
 
-Changes reach the default branch only through an approved pull request. Stale approvals are dismissed, the last push needs an approval, and force-pushes and deletions are blocked on the default branch, release branches and release tags. Rulesets are declared in `.asf.yaml`, so the rules are reviewed like any other change.
+Changes reach the default branch only through an approved pull request. Stale approvals are dismissed, the last push needs an approval, force-pushes and deletions are blocked on the default branch and release branches, and release tags cannot be moved or deleted. Rulesets are declared in `.asf.yaml`, so the rules are reviewed like any other change.
 
 <h3 id="required-checks">Require CI checks and use auto-merge safely<a class="headerlink" href="#required-checks" title="Permanent link">&para;</a></h3>
 
-**Done by:** the project.
+**Done by:** the project, and ASF Infra only to remove a required check that blocks every pull request.
 
-A required status check gates every merge, so a pull request cannot be merged while CI is failing or has not run. Auto-merge is then safe to enable: it merges only the reviewed commit, and only once the required checks have passed.
+A required status check gates every merge, so a pull request cannot be merged while CI is failing or has not run. Auto-merge is then safe to enable: it waits for the required checks, and with the review rules above, a commit pushed after the approval needs a new approval before it is merged.
 
 <h2 id="workflows">Workflows<a class="headerlink" href="#workflows" title="Permanent link">&para;</a></h2>
 
@@ -67,7 +67,7 @@ Every secret and every third-party service that receives a token has a known pur
 
 **Done by:** the project, and ASF Infra to delete the old access-key secrets.
 
-Workflows reach cloud accounts through GitHub's OpenID Connect identity instead of stored access keys. The cloud trust policy names the repository, the branch or environment and the audience, so only the reviewed workflow can assume the role, and the credentials it gets expire on their own.
+Workflows reach cloud accounts through GitHub's OpenID Connect identity instead of stored access keys. The cloud trust policy names the repository, a deployment environment and the audience, so only jobs in that environment can assume the role, and the credentials it gets expire on their own.
 
 <h3 id="infrastructure-as-code">Manage CI cloud resources as code<a class="headerlink" href="#infrastructure-as-code" title="Permanent link">&para;</a></h3>
 
@@ -79,7 +79,7 @@ The cloud resources CI depends on are declared in Terraform or OpenTofu, with pi
 
 <h3 id="dependabot-cooldown">Group dependency updates and add a cooldown<a class="headerlink" href="#dependabot-cooldown" title="Permanent link">&para;</a></h3>
 
-**Done by:** the project.
+**Done by:** the project, and ASF Infra only if a setting is not applied.
 
 Dependabot opens one grouped pull request per ecosystem, and waits several days after a release before proposing it. A compromised release is usually found and withdrawn within those days, before it reaches your repository.
 
@@ -87,9 +87,9 @@ Dependabot opens one grouped pull request per ecosystem, and waits several days 
 
 <h3 id="asf-yaml-checks">Avoid .asf.yaml settings that fail silently<a class="headerlink" href="#asf-yaml-checks" title="Permanent link">&para;</a></h3>
 
-**Done by:** the project.
+**Done by:** the project, and ASF Infra only for what `.asf.yaml` cannot fix.
 
-Some `.asf.yaml` settings fail without any error on the pull request: a team name the tooling cannot read stops every ruleset after it, and errors are reported only by mail. A hook rejects the risky settings before they are merged, and after each merge you confirm that the live settings match the file.
+Some `.asf.yaml` settings fail without any error on the pull request: a team name the tooling cannot read makes the whole rulesets update fail, so none of the rulesets in the file are applied, and errors are reported only by mail. A hook rejects the risky settings before they are merged, and after each merge you confirm that the live settings match the file.
 
 <h2 id="magpie">Check your repository with Apache Magpie<a class="headerlink" href="#magpie" title="Permanent link">&para;</a></h2>
 
