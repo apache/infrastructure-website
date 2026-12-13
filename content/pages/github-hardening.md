@@ -43,6 +43,8 @@ Every action is pinned to a full commit SHA with a version comment, container im
 
 `zizmor` finds template injection, excessive permissions, unpinned actions and dangerous triggers in workflow files. Running it as a pre-commit or prek hook and as a CI check catches these problems before a workflow change is merged.
 
+See [Check workflows with zizmor](github-hardening-zizmor.html).
+
 <h3 id="fork-runs">Keep fork code out of privileged runs<a class="headerlink" href="#fork-runs" title="Permanent link">&para;</a></h3>
 
 **Done by:** the project, and ASF Infra for the fork approval setting.
