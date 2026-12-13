@@ -1,7 +1,7 @@
 Title: Use short-lived cloud credentials through OIDC
 license: https://www.apache.org/licenses/LICENSE-2.0
 
-This page explains how to let a GitHub Actions workflow reach a cloud account without any stored access key. The workflow asks GitHub for an OpenID Connect (OIDC) token, and the cloud exchanges that token for credentials that expire on their own after the job. The cloud side trusts the token only when it names your repository, a deployment environment of that repository and the expected audience, so no other repository, branch or fork can get the same credentials.
+This page explains how a GitHub Actions workflow can log in to a cloud account without a stored access key. For each job, GitHub can issue a signed OpenID Connect (OIDC) token that says which repository and which deployment environment the job runs in. The cloud checks that token and hands back temporary credentials that expire on their own after the job. The cloud accepts only tokens for your repository's chosen environment that were issued for it (the token's "audience"), so no other repository, branch or fork gets the credentials.
 
 The examples use Amazon Web Services (AWS), which Apache Airflow uses. The same pattern works with Google Cloud and Azure; see [Other clouds](#other-clouds). This is one of the changes listed in [Hardening your GitHub repositories](github-hardening.html).
 
@@ -23,6 +23,8 @@ This does not limit what a job can do with the credentials while they are valid:
 
 <h3 id="who-does-what">Who does what<a class="headerlink" href="#who-does-what" title="Permanent link">&para;</a></h3>
 
+These steps assume the project has its own cloud account, as Apache Airflow does. If your cloud resources are in an account that ASF Infra runs, talk to Infra first through an INFRA Jira ticket.
+
 | Step | Done by | How |
 | --- | --- | --- |
 | 1. Declare a deployment environment | Project | Pull request changing `.asf.yaml` |
@@ -33,7 +35,7 @@ This does not limit what a job can do with the credentials while they are valid:
 
 <h3 id="step-environment">Step 1. Declare a deployment environment<a class="headerlink" href="#step-environment" title="Permanent link">&para;</a></h3>
 
-**Project:** declare one environment for each purpose in `.asf.yaml`, limited to the branch that holds reviewed code. The role will trust this environment and nothing else. Protect that branch with a ruleset that requires a reviewed pull request (see [Protect the default branch with rulesets](github-hardening.html#branch-rulesets)), because the role trusts whatever runs from it.
+**Project:** declare one environment for each purpose in `.asf.yaml`, limited to the branch that holds reviewed code. The role will trust this environment and nothing else. Protect that branch with a ruleset that requires a reviewed pull request (see [Protect the default branch with rulesets](github-hardening-branch-rulesets.html)), because the role trusts whatever runs from it.
 
 ```yaml
 github:
@@ -47,7 +49,7 @@ github:
             type: branch
 ```
 
-Add `required_reviewers` (as `User` entries, never teams) if each run should also wait for a person to approve it. A scheduled job has nobody to approve it, so it relies on the branch policy alone. See [Move secrets into deployment environments](github-hardening.html#environments) for more on environments.
+Add `required_reviewers` (as `User` entries, never teams) if each run should also wait for a person to approve it. A scheduled job that must run unattended cannot use an environment with required reviewers; it relies on the branch policy alone. See [Move secrets into deployment environments](github-hardening-environments.html) for more on environments.
 
 <h3 id="step-check-environment">Step 2. Check the environment before trusting it<a class="headerlink" href="#step-check-environment" title="Permanent link">&para;</a></h3>
 
@@ -64,23 +66,32 @@ Expect `custom_branch_policies: true` and only `main`. Stop if either is missing
 
 <h3 id="step-trust">Step 3. Create the OIDC trust and the role<a class="headerlink" href="#step-trust" title="Permanent link">&para;</a></h3>
 
-**Project:** the cloud account's administrators add the trust and the role as code (see [Manage CI cloud resources as code](github-hardening.html#infrastructure-as-code)), have the change reviewed, and apply it themselves, never from the workflow that will use the role. The account needs one OIDC identity provider for `https://token.actions.githubusercontent.com` with the audience `sts.amazonaws.com`; it is shared by every repository that uses the account.
+**Project:** the cloud account's administrators add the trust and the role as code (see [Manage CI cloud resources as code](github-hardening-infrastructure-as-code.html)), have the change reviewed, and apply it themselves, never from the workflow that will use the role. The account needs one OIDC identity provider for `https://token.actions.githubusercontent.com` with the audience `sts.amazonaws.com`; it is shared by every repository that uses the account. If the account has none yet, create it once, in the code that holds the account's shared resources:
+
+```hcl
+resource "aws_iam_openid_connect_provider" "github" {
+  url            = "https://token.actions.githubusercontent.com"
+  client_id_list = ["sts.amazonaws.com"]
+}
+```
+
+The example below only reads it.
 
 The trust policy pins four things:
 
-* the audience, `sts.amazonaws.com`;
-* the subject, which names the repository and the environment;
+* the audience (`aud`), `sts.amazonaws.com`: the token was issued for AWS;
+* the subject (`sub`), which names the repository and the environment the job runs in;
 * the repository owner's numeric ID (`gh api orgs/apache --jq .id`, which is `47359`);
 * the repository's numeric ID (`gh api repos/apache/foo --jq .id`).
 
 The numeric IDs do not change when a repository is renamed, and a re-created repository gets a new one, so a different repository cannot match even if it takes the old name.
 
-The subject comes in two forms. The default is `repo:apache/foo:environment:docs-live`. The immutable form, which repositories created after 15 July 2026 use and older ones can opt in to, also carries the IDs: `repo:apache@47359/foo@123456789:environment:docs-live`. See which one your repository emits with `gh api repos/apache/foo/actions/oidc/customization/sub`. Trust both forms, as below, so the role keeps working if the format changes. Leave `github.oidc_subject` out of `.asf.yaml`: the tooling cannot set it at present and the failure repeats on every push; see [Avoid .asf.yaml settings that fail silently](github-hardening-asf-yaml-checks.html).
+The subject comes in two forms. The default is `repo:apache/foo:environment:docs-live`. The immutable form, which repositories created after 15 July 2026 use and older ones can opt in to, also carries the IDs: `repo:apache@47359/foo@123456789:environment:docs-live`. See which one your repository emits with `gh api repos/apache/foo/actions/oidc/customization/sub`; the answer says whether the immutable form is in use. Trust both forms, as below, so the role keeps working if the format changes. Leave `github.oidc_subject` out of `.asf.yaml`: the tooling cannot set it at present and the failure repeats on every push; see [Avoid .asf.yaml settings that fail silently](github-hardening-asf-yaml-checks.html).
 
 ```hcl
 locals {
-  github_owner_id      = "47359"
-  repository_id        = "123456789"   # gh api repos/apache/foo --jq .id
+  github_owner_id = "47359"
+  repository_id   = "123456789" # gh api repos/apache/foo --jq .id
   subject_prefixes = [
     "repo:apache/foo",
     "repo:apache@${local.github_owner_id}/foo@${local.repository_id}",
@@ -129,11 +140,16 @@ resource "aws_iam_role" "docs_live" {
   max_session_duration = 3600
 }
 
-# Only what this job writes: list one bucket, write objects under one prefix.
+# Only what this job writes: list one prefix of one bucket, write objects under that prefix.
 data "aws_iam_policy_document" "docs_live" {
   statement {
     actions   = ["s3:ListBucket"]
     resources = ["arn:aws:s3:::foo-docs-live"]
+    condition {
+      test     = "StringLike"
+      variable = "s3:prefix"
+      values   = ["docs/*"]
+    }
   }
   statement {
     actions   = ["s3:GetObject", "s3:PutObject", "s3:DeleteObject"]
@@ -185,7 +201,7 @@ jobs:
       - run: aws s3 sync ./site/ s3://foo-docs-live/docs/ --delete
 ```
 
-A session name with the run ID tells the runs apart in CloudTrail. For jobs in pull requests from forks, see [Keep fork code out of privileged runs](github-hardening.html#fork-runs): they get no token, and the `if:` keeps them off the job entirely.
+A session name with the run ID tells the runs apart in CloudTrail. Pull requests from forks get no OIDC token, and the environment's branch policy refuses their `refs/pull/...` ref. The `if:` only keeps the job from running in a fork's own copy of the repository: for a pull request, `github.repository` is still `apache/foo`. If the workflow also runs on `pull_request`, add `github.event.pull_request.head.repo.full_name == github.repository` to the `if:`, as described on [Keep fork code out of privileged runs](github-hardening-fork-runs.html).
 
 <h3 id="step-remove-keys">Step 5. Remove the stored keys<a class="headerlink" href="#step-remove-keys" title="Permanent link">&para;</a></h3>
 
@@ -207,7 +223,7 @@ The same steps apply elsewhere, with each provider's own objects:
 <h2 id="check">3. Check that it works<a class="headerlink" href="#check" title="Permanent link">&para;</a></h2>
 
 * The workflow run's "Configure AWS credentials" step succeeds, and the next steps reach the cloud.
-* A run of the same workflow from another branch does not start the job: GitHub reports that the branch is not allowed to deploy to the environment.
+* A run of the same workflow from another branch fails the job at once: GitHub reports that the branch is not allowed to deploy to the environment.
 * A job that names the role but not the environment fails at the login step with "Not authorized to perform sts:AssumeRoleWithWebIdentity". That shows the trust policy refuses any subject but the environment's.
 * The role's trust policy and session limit are what you expect:
 
@@ -224,7 +240,7 @@ The same steps apply elsewhere, with each provider's own objects:
 
 The roles of Apache Airflow's AWS account are kept in the CI infrastructure repository:
 
-* <a href="https://github.com/apache/airflow-ci-infra/blob/main/terraform/runs-on-access/main.tf" target="_blank">terraform/runs-on-access/main.tf</a>: the shared trust policy, pinning audience, subject, owner ID and repository ID, and accepting both subject forms
+* <a href="https://github.com/apache/airflow-ci-infra/blob/main/terraform/runs-on-access/main.tf" target="_blank">terraform/runs-on-access/main.tf</a>: the shared trust policy, pinning audience, subject, owner ID and repository ID, and accepting both subject forms (its scheduled usage-report role, which only reads, trusts `ref:refs/heads/main` instead of an environment; prefer an environment, as in step 1)
 * <a href="https://github.com/apache/airflow-ci-infra/blob/main/terraform/runs-on-access/airflow-site-archive.tf" target="_blank">terraform/runs-on-access/airflow-site-archive.tf</a>: one role per docs bucket, each trusting one environment of another repository, with a six-hour session limit
 * <a href="https://github.com/apache/airflow-ci-infra/blob/main/terraform/runs-on-access/README.rst" target="_blank">terraform/runs-on-access/README.rst</a>: what each role may do, and the order in which environments and roles are created
 * <a href="https://github.com/apache/airflow-ci-infra/blob/main/.github/workflows/terraform-runs-on-flex.yml" target="_blank">.github/workflows/terraform-runs-on-flex.yml</a>: `id-token: write` only on the jobs that log in, each in its own environment, with a SHA-pinned `aws-actions/configure-aws-credentials`
