@@ -37,6 +37,8 @@ Workflows start from `permissions: {}` or read-only permissions, and each job is
 
 Every action is pinned to a full commit SHA with a version comment, container images are pinned by digest, and tools a workflow downloads are checked against a checksum. A workflow then runs the code that was reviewed, even if a tag or a download location changes later.
 
+See [Pin actions, images and downloaded tools](github-hardening-pinning.html).
+
 <h3 id="zizmor">Check workflows with zizmor<a class="headerlink" href="#zizmor" title="Permanent link">&para;</a></h3>
 
 **Done by:** the project.
