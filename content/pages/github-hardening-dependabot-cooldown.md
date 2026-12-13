@@ -3,7 +3,7 @@ license: https://www.apache.org/licenses/LICENSE-2.0
 
 This page explains how to set up Dependabot so that it proposes one grouped pull request per ecosystem, waits several days after a release before proposing it, and batches security updates the same way. It also covers the GitHub Actions ecosystem, which keeps pinned actions current, and turning on Dependabot alerts.
 
-Most compromised package releases are found and withdrawn within a few days of being published. An update that is proposed the moment a version appears can bring such a release into your repository before anyone has noticed it. A cooldown leaves that time to the rest of the ecosystem. Grouping keeps the number of pull requests, and of CI runs, small enough that each one gets a real review. This is one of the changes listed in [Hardening your GitHub repositories](github-hardening.html).
+Many compromised package releases are found and withdrawn within days of being published. An update that is proposed the moment a version appears can bring such a release into your repository before anyone has noticed it. A cooldown leaves that time to the rest of the ecosystem. Grouping keeps the number of pull requests, and of CI runs, small enough that each one gets a real review. This is one of the changes listed in [Hardening your GitHub repositories](github-hardening.html).
 
 The [Dependabot](dependabot.html) page explains the configuration itself: [ecosystems](dependabot.html#ecosystems), [schedules and groups](dependabot.html#update-schedule), [grouped security updates](dependabot.html#group-security-updates), [cooldown](dependabot.html#cooldown) and [a full example](dependabot.html#full-example). This page adds what makes it a hardening and how to check it.
 
@@ -11,10 +11,10 @@ The [Dependabot](dependabot.html) page explains the configuration itself: [ecosy
 
 After the change:
 
-* A version published a few hours ago is never proposed. Dependabot proposes it only after the cooldown, by which time a compromised release has usually been withdrawn by its registry.
+* A version published a few hours ago is never proposed. Dependabot proposes it only after the cooldown, by which time a compromised release has often been found and withdrawn.
 * Each ecosystem produces one version update pull request per schedule, instead of one per dependency. Reviewers see one change to read, and the shared GitHub Actions runners see one CI run.
 * Security updates are batched into one pull request per ecosystem, so a burst of advisories does not turn into dozens of pull requests and CI runs.
-* Pinned actions (see [Pin actions, images and downloaded tools](github-hardening.html#pinning)) are kept current by the `github-actions` ecosystem, which updates the commit SHA and the version comment together.
+* Pinned actions (see [Pin actions, images and downloaded tools](github-hardening-pinning.html)) are kept current by the `github-actions` ecosystem, which updates the commit SHA and the version comment together.
 
 What still works as before:
 
@@ -39,7 +39,7 @@ The Dependabot configuration, the workflows and `.asf.yaml` are in your reposito
 
 <h2 id="steps">3. Set it up step by step<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
 
-1. **Project:** List the ecosystems the repository uses, using the [table on the Dependabot page](dependabot.html#ecosystems). Always include `github-actions` when the repository has workflows: the [GitHub Actions Policy](github-actions-policy.html#dependencies) requires it. Include `docker` for `Dockerfile`s, `pre-commit` for `.pre-commit-config.yaml`, and every language ecosystem with a lock file.
+1. **Project:** List the ecosystems the repository uses, using the [table on the Dependabot page](dependabot.html#ecosystems). Always include `github-actions` when the repository has workflows: the [GitHub Actions Policy](github-actions-policy.html#dependencies) requires automatic updates for actions (Dependabot's `github-actions` ecosystem, or Renovate). Include `docker` for `Dockerfile`s, `pre-commit` for `.pre-commit-config.yaml` (not in that table; the value is `pre-commit`), and every language ecosystem with a lock file.
 
 2. **Project:** In `.github/dependabot.yml`, give each ecosystem a `cooldown`, one group for version updates and one group with `applies-to: security-updates`:
 
@@ -83,8 +83,8 @@ The Dependabot configuration, the workflows and `.asf.yaml` are in your reposito
 
     About the `cooldown` keys:
 
-    * `default-days` is the number of days Dependabot waits after a release before it proposes it. Use four to seven days. Without a `cooldown`, Dependabot now waits three days by default; set it explicitly so the value is visible and reviewed. `zizmor`'s `dependabot-cooldown` check (see [Check workflows with zizmor](github-hardening.html#zizmor)) flags values below seven days unless you configure a lower minimum.
-    * `semver-major-days`, `semver-minor-days` and `semver-patch-days` set a different wait per kind of update. They work only for ecosystems with semantic versions, such as `npm`, `pip`, `uv`, `maven`, `gradle`, `gomod` and `cargo`. Do not use them for `github-actions`, `docker`, `pre-commit` or `terraform`: Dependabot rejects the whole entry, and that ecosystem then gets no updates at all.
+    * `default-days` is the number of days Dependabot waits after a release before it proposes it. Use at least four days, or seven if you run zizmor with its default settings. Without a `cooldown`, Dependabot waits three days by default; set it explicitly so the value is visible and reviewed. `zizmor`'s `dependabot-cooldown` audit (see [Check workflows with zizmor](github-hardening-zizmor.html)) flags values below seven days; to accept four, set `rules.dependabot-cooldown.config.days: 4` in your `zizmor.yml`.
+    * `semver-major-days`, `semver-minor-days` and `semver-patch-days` set a different wait per kind of update. They work only for ecosystems with semantic versions, such as `npm`, `pip`, `uv`, `maven`, `gradle`, `gomod` and `cargo`. Do not use them for `github-actions`, `docker`, `pre-commit` or `terraform`: they do not apply there, and an entry Dependabot cannot accept produces no updates at all (see section 4 for where such errors show).
     * `include` and `exclude` take lists of dependency names, with `*` wildcards, to apply the cooldown to only some dependencies or to leave some out. `exclude` wins over `include`.
 
     Dependabot raises security updates only against the default branch. An entry with `target-branch` for a release branch therefore needs no security group.
@@ -99,7 +99,7 @@ The Dependabot configuration, the workflows and `.asf.yaml` are in your reposito
 
     `dependabot_updates` turns on the automatic security update pull requests. Version updates are controlled by `.github/dependabot.yml` alone. After the merge, check the commits mailing list for a message with the subject "Error while running github feature from main:.asf.yaml".
 
-4. **Project (optional):** Review the dependency changes of every pull request, including changes made by hand, with `actions/dependency-review-action`. It compares the dependency graph of the pull request with its base and fails on a newly added dependency with a known vulnerability:
+4. **Project (optional):** Review the dependency changes of every pull request, including changes made by hand, with `actions/dependency-review-action`. It compares the dependency graph of the pull request with its base, and fails when the pull request adds a dependency, or changes one to a version, with a known vulnerability at or above the severity you set:
 
     ```yaml
     name: Dependency review
@@ -136,7 +136,7 @@ Check that Dependabot alerts are on. With alerts on, this call returns a list (p
 gh api 'repos/apache/<repo>/dependabot/alerts?per_page=1'
 ```
 
-List the open Dependabot pull requests. After a scheduled run you should see at most one version update pull request per ecosystem:
+List the open Dependabot pull requests. After a scheduled run you should see at most one version update pull request per entry in `dependabot.yml` (per ecosystem, directory and target branch):
 
 ```bash
 gh pr list --repo apache/<repo> --author 'app/dependabot'
