@@ -49,6 +49,8 @@ Every action is pinned to a full commit SHA with a version comment, container im
 
 A repository whose workflows hold credentials, or run on self-hosted or cloud runners, can refuse to run workflows from forks: every job checks that it runs in the repository itself, and a scheduled workflow cancels fork runs that wait for approval. For pull requests from forks that need to comment or publish, see [Replacing pull_request_target with workflow_run](github-actions-workflow-run.html).
 
+See [Keep fork code out of privileged runs](github-hardening-fork-runs.html).
+
 <h2 id="secrets">Secrets and credentials<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
 
 <h3 id="environments">Move secrets into deployment environments<a class="headerlink" href="#environments" title="Permanent link">&para;</a></h3>
