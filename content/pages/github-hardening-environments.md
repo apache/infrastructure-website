@@ -20,7 +20,7 @@ What still works as before:
 * Pull requests from forks never received secrets, and still do not.
 * Environments without required reviewers run unattended, so nightly jobs and notifications do not wait for anyone.
 
-What it does not protect against: a change merged into an allowed branch runs with the secret, so the environment is only as strong as the review rules on those branches. See [Protect the default branch with rulesets](github-hardening.html#branch-rulesets). Environments also do not limit what a credential can do once a job has it; give each job the narrowest credential it needs, as described in [Remove unused secrets and narrow the rest](github-hardening.html#unused-secrets).
+What it does not protect against: a change merged into an allowed branch runs with the secret, so the environment is only as strong as the review rules on those branches. See [Protect the default branch with rulesets](github-hardening-branch-rulesets.html). Environments also do not limit what a credential can do once a job has it; give each job the narrowest credential it needs, as described in [Remove unused secrets and narrow the rest](github-hardening-unused-secrets.html).
 
 <h2 id="who">2. Who does what<a class="headerlink" href="#who" title="Permanent link">&para;</a></h2>
 
@@ -44,9 +44,11 @@ Projects cannot create, change or delete GitHub secrets themselves. The environm
     grep -rn 'secrets\.SLACK_BOT_TOKEN' .github/
     ```
 
-    Decide which branches each job needs to run from. A scheduled or `workflow_run` workflow always runs from the default branch. A release workflow usually runs from `main` and the release branches. Group secrets that are used from the same branches into one environment, and keep publishing credentials in an environment of their own.
+    The two `gh api` calls may need more access than a committer has. If they return 403, ask Infra for the list.
 
-2. **Project:** Declare the environment in `.asf.yaml` on the default branch. List the allowed branches under `policies`, set `wait_timer: 0` (the default is 15 minutes) and `prevent_self_review: true` explicitly. Required reviewers are `User` entries, at most six; never name a team (see [Avoid .asf.yaml settings that fail silently](github-hardening.html#asf-yaml-checks)). A notification environment that posts unattended, and a release environment that needs an approval:
+    Decide which branches each job needs to run from. A scheduled or `workflow_run` workflow always runs from the default branch. A release workflow usually runs from `main` and the release branches. A workflow started by pushing a tag runs from that tag, and a branch policy does not match a tag: add a policy with `type: tag` for it (for example `name: "v*"`). Group secrets that are used from the same branches into one environment, and keep publishing credentials in an environment of their own.
+
+2. **Project:** Declare the environment in `.asf.yaml` on the default branch. List the allowed branches under `policies`, and set `wait_timer: 0` explicitly (the .asf.yaml README gives a different default than the tooling uses). Set `prevent_self_review: true` on every environment that has required reviewers. Required reviewers are `User` entries, at most six; never name a team (see [Avoid .asf.yaml settings that fail silently](github-hardening-asf-yaml-checks.html)). A notification environment that posts unattended, and a release environment that needs an approval:
 
     ```yaml
     github:
@@ -105,7 +107,9 @@ Projects cannot create, change or delete GitHub secrets themselves. The environm
                 text: "Nightly build finished"
     ```
 
-    You can merge this before the secret moves. Until then the job reads the repository secret; afterwards it reads the environment secret, which takes precedence over a repository or organization secret with the same name. A job that calls a reusable workflow cannot name an environment, so put `environment:` on the job inside the reusable workflow. If a job that also runs for pull requests or other branches posts or publishes something, move that step into a separate job that runs only on the allowed branches.
+    You can merge this before the secret moves, but only after step 2 is applied. A job that names an environment that does not exist yet can make GitHub create it, with no branch policy. Until the move, the job reads the repository secret; afterwards it reads the environment secret, which takes precedence over a repository or organization secret with the same name.
+
+    A job that calls a reusable workflow cannot name an environment, so put `environment:` on the job inside the reusable workflow. Check that the secret actually arrives there after the move: the zizmor documentation reports that a reusable workflow may see an environment secret only when the caller passes `secrets: inherit`. If yours needs it, keep `secrets: inherit` on that one call and say why in a comment. If a job that also runs for pull requests or other branches posts or publishes something, move that step into a separate job that runs only on the allowed branches.
 
 4. **ASF Infra:** Open an <a href="https://issues.apache.org/jira/browse/INFRA" target="_blank">INFRA Jira ticket</a> to store the secret in the environment and delete the repository copy. Infra adds the environment secret first and deletes the repository secret afterwards, so no run is left without it. For example:
 
@@ -121,12 +125,12 @@ Read the environments and their branch policies back from the API, and compare t
 
 ```bash
 gh api repos/<owner>/<repo>/environments \
-  --jq '.environments[] | {name, can_admins_bypass, rules: [.protection_rules[].type]}'
+  --jq '.environments[] | {name, can_admins_bypass, rules: [.protection_rules[]?.type]}'
 gh api repos/<owner>/<repo>/environments/slack-notify/deployment-branch-policies \
   --jq '.branch_policies[] | {name, type}'
 ```
 
-Every environment that holds a secret has a `branch_policy` rule, and the policies list only the branches you expect. A publishing environment also has a `required_reviewers` rule. If an environment from `.asf.yaml` is missing, look for an "Error while running github feature" mail on your commits list.
+In the first command's output, every environment that holds a secret lists `branch_policy` in its `rules`, and the second command lists only the branches you expect. A publishing environment also lists `required_reviewers`. `can_admins_bypass` is `false` where Infra set it; check it again after any later change to the environment in `.asf.yaml`, which may reset it, and ask Infra again if it is `true`. If an environment from `.asf.yaml` is missing, look for an "Error while running github feature" mail on your commits list.
 
 Then check where the secret lives:
 
@@ -136,7 +140,7 @@ gh api repos/<owner>/<repo>/actions/secrets --jq '.secrets[].name'
 gh api repos/<owner>/<repo>/actions/organization-secrets --jq '.secrets[].name'
 ```
 
-The secret is listed in the environment and no longer at the repository level. The same information is in **Settings → Environments** and **Settings → Secrets and variables → Actions** if you can open them. Finally, start the workflow with `workflow_dispatch` from a branch that is not allowed: the job stops before its first step.
+The secret is listed in the environment and no longer at the repository level. If these calls return 403, ask Infra to confirm. The same information is in **Settings → Environments** and **Settings → Secrets and variables → Actions** if you can open them. Finally, start the workflow with `workflow_dispatch` from a branch that is not allowed: the job stops before its first step.
 
 <h2 id="examples">5. Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 
