@@ -10,7 +10,7 @@ Auto-merge merges a pull request as soon as all required reviews and all require
 After the change:
 
 * A pull request whose CI failed, was cancelled, or has not reported yet cannot be merged through auto-merge. It cannot be merged through the merge button either, unless a committer deliberately bypasses the rule, and GitHub records that bypass.
-* A pull request that removes or renames the gate job does not get around it: the required check then never reports, and the pull request stays blocked. A change to the gate's list of jobs shows up in the diff, for the reviewer to see. A pull request could also add another job with the same name, so the ruleset below accepts the check only when GitHub Actions reports it, and reviewers should read new or renamed jobs in the diff.
+* A pull request that removes or renames the gate job does not get around it: the required check then never reports, and the pull request stays blocked. A pull request runs its own copy of the workflows, though, so it can change what the gate job checks, or add another job with the same name that always passes. The required check does not stop that; the review does. Read every change under `.github/workflows/` in the diff before you approve.
 * Auto-merge does not let anyone merge something that was not approved. It still needs the approvals the branch rules require. When the rules dismiss stale approvals and require approval of the last push (see [Protect the default branch with rulesets](github-hardening-branch-rulesets.html)), a commit pushed after the approval needs a new approval before auto-merge can complete.
 
 What still works as before:
@@ -165,11 +165,10 @@ The workflows and `.asf.yaml` are in your repository, so every step is a pull re
               parameters:
                 strict_required_status_checks_policy: false
                 required_status_checks:
-                  # integration_id 15368 is GitHub Actions: a check with the same name
-                  # reported by any other app does not count.
                   - context: "CI passed"
-                    integration_id: 15368
     ```
+
+    Do not add `integration_id` to this check. GitHub can accept a required check only from one app (GitHub Actions has the ID 15368), but the `.asf.yaml` tooling passes `integration_id` to GitHub as text in this form, GitHub refuses it, and that ruleset and the ones after it in the file are not applied. Limiting the app would not stop a job in the pull request itself anyway, because GitHub Actions reports that job too.
 
     Keep the review rules in a separate ruleset with no bypass, as described in [Protect the default branch with rulesets](github-hardening-branch-rulesets.html), so the Write role can skip a broken CI but never the review. `allow_auto_merge` is a repository-wide setting: if pull requests also target release branches, add a ruleset with a required check for those branches too.
 
@@ -183,7 +182,7 @@ The workflows and `.asf.yaml` are in your repository, so every step is a pull re
 
 <h2 id="check">5. Check that it worked<a class="headerlink" href="#check" title="Permanent link">&para;</a></h2>
 
-Show the rules that apply to the default branch (replace `<default-branch>` with its name, for example `main`). The output should list a `required_status_checks` rule whose `required_status_checks` contains exactly the name of your gate job, with `integration_id` 15368:
+Show the rules that apply to the default branch (replace `<default-branch>` with its name, for example `main`). The output should list a `required_status_checks` rule whose `required_status_checks` contains exactly the name of your gate job:
 
 ```bash
 gh api repos/apache/<repo>/rules/branches/<default-branch>
