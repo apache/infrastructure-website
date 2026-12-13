@@ -96,9 +96,9 @@ A self-hosted or cloud runner can keep files between jobs, and often has network
 
 ```yaml
 # Cancels every unfinished workflow run whose code does not come from this repository: the runs
-# of pull requests from forks. A run that waits for approval cannot be cancelled, so it is
-# deleted instead. It only cancels or deletes runs; it never touches the pull requests
-# themselves, and it never runs a fork's code.
+# of pull requests from forks. A run that waits for approval and cannot be cancelled is deleted
+# instead. It only cancels or deletes runs; it never touches the pull requests themselves, and it
+# never runs a fork's code.
 name: Cancel fork runs
 
 on:  # yamllint disable-line rule:truthy
@@ -123,24 +123,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          # Every state a run passes through before it completes. GitHub reports a run that waits
-          # for approval as completed (action_required), so it cannot be cancelled; it is deleted.
+          # Every state a run passes through before it completes, waiting for approval included.
           # A run whose head repository is gone (a deleted fork) has none, and is handled too.
           for status in action_required requested pending waiting queued in_progress; do
             gh api --paginate "repos/${GH_REPO}/actions/runs?status=${status}&per_page=100" \
               --jq ".workflow_runs[]
                 | select(.head_repository.full_name != \"${GH_REPO}\")
-                | [.id, .event, (.head_repository.full_name // \"(deleted)\")] | @tsv"
-          done | sort -u | while IFS=$'\t' read -r id event head; do
-            echo "Cancelling run ${id} (${event} from ${head})"
-            # A completed run cannot be cancelled, so delete it. A run can also finish between
-            # the listing and the cancel; that is not an error.
-            gh run cancel "${id}" 2>/dev/null || gh run delete "${id}" \
-              || echo "::warning::Could not cancel or delete run ${id}"
+                | [.id, \"${status}\", .event, (.head_repository.full_name // \"(deleted)\")] | @tsv"
+          done | sort -u | while IFS=$'\t' read -r id status event head; do
+            echo "Cancelling run ${id} (${status}, ${event} from ${head})"
+            if gh run cancel "${id}"; then
+              continue
+            fi
+            # GitHub reports a run waiting for approval as completed, so it may not be cancellable:
+            # delete it, so nobody can approve it later. Such a run never started, so no log is
+            # lost. Any other run that cannot be cancelled has finished since the listing: keep it
+            # and its logs. The conclusion is read again, in case the run was approved and
+            # finished in the meantime.
+            if [[ "${status}" == "action_required" ]] \
+              && [[ "$(gh api "repos/${GH_REPO}/actions/runs/${id}" --jq .conclusion)" == "action_required" ]]; then
+              gh run delete "${id}" || echo "::warning::Could not cancel or delete run ${id}"
+            else
+              echo "::warning::Could not cancel run ${id}"
+            fi
           done
 ```
 
-GitHub reports a run waiting for approval as completed, so it cannot be cancelled; the workflow deletes it instead. Deleting a run removes the run, not the pull request: the contributor and the maintainers still see the pull request as before. The job has only `actions: write`, which it needs to cancel and delete runs. It reads run metadata from the API and checks out nothing. It runs on `ubuntu-slim` and takes seconds.
+GitHub reports a run waiting for approval as completed, so it may not be possible to cancel it; the workflow then deletes it. Such a run never started, so deleting it loses no log. A run that really ran is never deleted, so its log stays for you to read. Deleting a run removes the run, not the pull request: the contributor and the maintainers still see the pull request as before. The job has only `actions: write`, which it needs to cancel and delete runs. It reads run metadata from the API and checks out nothing. It runs on `ubuntu-slim` and takes seconds.
 
 GitHub can start scheduled workflows late when it is busy, and turns them off in a public repository with no activity for 60 days. Check now and then that the workflow still runs (see section 3).
 
