@@ -3,6 +3,8 @@ license: https://www.apache.org/licenses/LICENSE-2.0
 
 This page explains how to keep the cloud resources your CI depends on (the trust between GitHub and the cloud, the roles workflows use, runners, storage, the infrastructure state itself) in Terraform or OpenTofu code in a repository. Every change is then a reviewed pull request, a plan shows what it will do before anything happens, and the live account can be compared with the code at any time.
 
+A few words used below: Terraform, and OpenTofu, its open-source fork, read code that describes cloud resources. They show a *plan* of the changes they would make, then *apply* it. They record what they created in a *state* file, and download plugins called *providers* for each cloud. A *lock file* records the exact provider versions and their checksums.
+
 The code is split in two layers. The access layer holds the trust and the roles; an administrator applies it by hand. The workload layer holds everything else; a workflow plans and applies it, with separate identities for plan and apply. This is one of the changes listed in [Hardening your GitHub repositories](github-hardening.html).
 
 <h2 id="why-safe">1. Why this is safe<a class="headerlink" href="#why-safe" title="Permanent link">&para;</a></h2>
@@ -10,12 +12,12 @@ The code is split in two layers. The access layer holds the trust and the roles;
 After this change:
 
 * Nobody changes the CI's cloud resources by clicking in a console or running a command on their own machine without a review. A change is a pull request, and its plan is the review material.
-* The workflow that applies the workload layer cannot widen its own permissions. Its role, and the trust that lets it log in, live in the access layer, which the workflow never applies.
-* A pull request's plan runs only after a reviewer approves it, with a read-only role that cannot write the state or reach secrets. An apply runs only on the default branch, after a second approval by someone other than the person who pushed, and applies exactly the plan made in the same run.
+* The workflow that applies the workload layer cannot widen its own permissions. Its role, the trust that lets it log in, and the limit on every role it creates live in the access layer, which the workflow never applies.
+* A pull request's plan runs only after a reviewer approves it, and it uses a read-only role that cannot change the state or read secrets. An apply runs only on the default branch, after a second approval by someone other than the person who started the run. It applies exactly the plan saved earlier in the same run.
 * Providers come from their registry and must match the checksums in the committed lock file, so a run uses the provider versions that were reviewed.
 * The state is in a remote, encrypted, locked and versioned backend, so two applies cannot run at once and an earlier state can be restored.
 
-What still works as before: maintainers make changes the way they make any other change, through pull requests. An administrator can still run the access layer from their own machine, and Terraform or OpenTofu work on Linux and macOS alike, because the lock files hold checksums for both.
+What still works as before: maintainers make changes the way they make any other change, through pull requests. An administrator can still run the access layer from their own machine, and Terraform or OpenTofu works on Linux and macOS alike, because the lock files hold checksums for both.
 
 This does not stop a reviewer from approving a plan or an apply they have not read. Approving the plan runs the pull request's code with cloud credentials, so read the whole diff first. It also does not cover cloud resources nobody has put in the code yet.
 
@@ -33,7 +35,7 @@ These steps assume the project has its own cloud account, as Apache Airflow does
 | 4. Declare the plan and apply environments | Project | Pull request changing `.asf.yaml` |
 | 5. Create the plan and apply identities | Project (the cloud account's administrators) | Access layer, applied by hand after review |
 | 6. Add the plan and apply workflow | Project | Pull request |
-| 7. Plan on a schedule to show drift | Project | Pull request |
+| 7. Plan on a schedule to show drift | Project | Pull request (workflow, `.asf.yaml`, access layer) |
 
 <h3 id="step-layers">Step 1. Split the code into two layers<a class="headerlink" href="#step-layers" title="Permanent link">&para;</a></h3>
 
@@ -64,7 +66,7 @@ terraform {
 }
 ```
 
-Commit each module's `.terraform.lock.hcl`. A plain `terraform init` records the checksums of the platform it runs on only, so a lock file made on a Mac fails on the Linux CI runners and the other way round. Generate it for all of them whenever you add a module, add a provider or change a provider version:
+Commit each module's `.terraform.lock.hcl`. A plain `terraform init` records the full checksums of the platform it runs on only, so a lock file made on a Mac may be rejected on the Linux CI runners, and the other way round. Generate it for all of them whenever you add a module, add a provider or change a provider version:
 
 ```bash
 cd terraform/<module>
@@ -77,7 +79,7 @@ The workflows run `terraform init -lockfile=readonly`, which refuses a provider 
 Two prek or pre-commit hooks help reviewers:
 
 * a hook that checks every lock file covers all three platforms, and regenerates it where `terraform` is installed;
-* a hook that refuses providers outside an allowlist, and blocks such as `data "external"` and `provisioner`, which run programs during plan or apply.
+* a hook that refuses providers outside an allowlist, and refuses configuration blocks such as `data "external"` and `provisioner`, which run any program during plan or apply.
 
 Write down the lock-file rule in `AGENTS.md` or your contributor guide, so people and coding agents follow it.
 
@@ -109,7 +111,7 @@ terraform {
 
 <h3 id="step-environments">Step 4. Declare the plan and apply environments<a class="headerlink" href="#step-environments" title="Permanent link">&para;</a></h3>
 
-**Project:** declare two environments in `.asf.yaml`. Each needs required reviewers, listed as `User` entries (never teams), and self-review turned off. Only the apply environment is limited to the default branch, because pull requests plan from their own branches:
+**Project:** declare two environments in `.asf.yaml`. Each needs required reviewers, listed as `User` entries (never teams), and `prevent_self_review: true`, so the person who started a run cannot approve it. Only the apply environment is limited to the default branch, because pull requests plan from their own branches:
 
 ```yaml
 github:
@@ -137,7 +139,7 @@ github:
             type: branch
 ```
 
-Make the same people code owners of `terraform/`, `.github/`, `scripts/` and `.asf.yaml`, and require a code owner's review in the default branch's ruleset (see [Protect the default branch with rulesets](github-hardening.html#branch-rulesets)). Otherwise any two committers could merge a change that removes the environments' reviewers, and the roles would then admit runs that nobody approved.
+Make the same people code owners of `terraform/`, `.github/`, `scripts/`, `.pre-commit-config.yaml` and `.asf.yaml`, and require a code owner's review in the default branch's ruleset (see [Protect the default branch with rulesets](github-hardening-branch-rulesets.html)). Otherwise any two committers could merge a change that removes the environments' reviewers, and the roles would then admit runs that nobody approved.
 
 After the merge, check that both environments exist with their protection rules (`gh api repos/apache/foo/environments/cloud-plan`) before step 5. GitHub creates a missing environment, unprotected, the first time a run names it.
 
@@ -147,6 +149,7 @@ After the merge, check that both environments exist with their protection rules 
 
 * The **plan** role trusts only the `cloud-plan` environment. It gets read-only access, with denies on top that keep secret values, other state files and instance user data out of reach. It cannot write the state or take the lock.
 * The **apply** role trusts only the `cloud-apply` environment. It may write the resource types of the workload layer and the workload state, and nothing in the access layer: not its own role or trust, not other states.
+* If the workload layer creates IAM roles, as runner stacks usually do, the apply role may create them only with a permissions boundary that the access layer defines, and may not remove or change that boundary. Otherwise it could create a role with more rights than its own and hand that role to a service it starts.
 
 Both trust policies pin the audience, the environment's subject and the numeric owner and repository IDs; see [Use short-lived cloud credentials through OIDC](github-hardening-oidc.html#step-trust). Neither trusts a branch or `pull_request` subject: anyone who can push a branch controls the workflow that branch runs.
 
@@ -163,12 +166,14 @@ on:  # yamllint disable-line rule:truthy
       - "terraform/workload/**"
       - "scripts/terraform_*.py"
       - ".github/workflows/terraform-workload.yml"
+      - ".github/terraform.tfrc"
   push:
     branches: [main]
     paths:
       - "terraform/workload/**"
       - "scripts/terraform_*.py"
       - ".github/workflows/terraform-workload.yml"
+      - ".github/terraform.tfrc"
 
 permissions: {}
 
@@ -180,6 +185,9 @@ env:
   TF_IN_AUTOMATION: "true"
   TF_INPUT: "false"
   TF_CLI_CONFIG_FILE: ${{ github.workspace }}/.github/terraform.tfrc
+  # No AWS config files: a credential_process line in one runs any program.
+  AWS_CONFIG_FILE: /dev/null
+  AWS_SHARED_CREDENTIALS_FILE: /dev/null
 
 jobs:
   check:
@@ -274,13 +282,14 @@ jobs:
       - run: terraform apply workload.tfplan
 ```
 
-* The `check` job runs the provider allowlist with no credentials and no environment, so its result is on the pull request before anyone approves the plan.
+* The `check` job runs the provider allowlist with no credentials and no environment, so its result is on the pull request before anyone approves the plan. It runs the pull request's own copy of the script and the workflow, so a pull request can change what it checks. The check is only as trustworthy as the code-owner review of `scripts/`, `.github/` and `.pre-commit-config.yaml`; it helps a reviewer, and is not a gate on its own.
 * Before approving `cloud-plan`, check that the run is for the pull request's current head commit and read the whole diff, not only `terraform/`: the plan runs that commit's code with the plan role.
 * The apply job downloads the plan saved by the plan job of the same run and applies exactly that. If the state changed in between, `terraform apply` refuses the stale plan.
+* A saved plan file can hold sensitive values in clear text, and anyone who can see the repository can download a run's artifacts; for a public repository, that is anyone. Keep secret values out of the workload layer, and keep `retention-days` short.
 
 <h3 id="step-drift">Step 7. Plan on a schedule to show drift<a class="headerlink" href="#step-drift" title="Permanent link">&para;</a></h3>
 
-**Project:** add a scheduled job that runs a read-only plan of the default branch and fails when the live account differs from the code. A scheduled run has nobody to approve it, so give it its own environment, limited to `main` and without reviewers, and let the read-only plan role trust that environment too:
+**Project:** add a scheduled job that runs a read-only plan of the default branch and fails when the live account differs from the code. A scheduled run has nobody to approve it, so give it its own environment, `cloud-drift`. Declare it in `.asf.yaml` like `cloud-apply` (limited to `main`) but without `required_reviewers`, and in the access layer add `...:environment:cloud-drift` to the subjects the read-only plan role trusts. Then add the workflow:
 
 ```yaml
 name: Terraform drift (workload)
@@ -291,6 +300,13 @@ on:  # yamllint disable-line rule:truthy
   workflow_dispatch:
 
 permissions: {}
+
+env:
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "false"
+  TF_CLI_CONFIG_FILE: ${{ github.workspace }}/.github/terraform.tfrc
+  AWS_CONFIG_FILE: /dev/null
+  AWS_SHARED_CREDENTIALS_FILE: /dev/null
 
 jobs:
   drift:
@@ -325,10 +341,10 @@ jobs:
 
 <h2 id="check">3. Check that it works<a class="headerlink" href="#check" title="Permanent link">&para;</a></h2>
 
-* Each lock file holds one `h1:` checksum per platform for each provider: `grep -c 'h1:' terraform/*/.terraform.lock.hcl` shows three per provider.
+* Each lock file holds one `h1:` checksum per platform for each provider: `grep -c 'h1:' terraform/*/.terraform.lock.hcl` shows, for each file, three times the number of providers (3 for a module that uses only `hashicorp/aws`).
 * `prek run --all-files` passes, with the lock-file and provider allowlist hooks among the hooks it runs.
 * Both environments have their rules: `gh api repos/apache/foo/environments/cloud-apply --jq '{rules: .protection_rules, policy: .deployment_branch_policy}'` shows a `required_reviewers` rule with `prevent_self_review: true` and a custom branch policy; `gh api repos/apache/foo/environments/cloud-apply/deployment-branch-policies --jq '[.branch_policies[].name]'` shows only `main`.
-* A pull request that changes the workload layer gets a plan run that waits for approval, and after approval prints the plan. A push to `main` gets a plan and then an apply that waits for a second approval.
+* A pull request that changes the workload layer gets a plan run that waits for approval, and after approval prints the plan. A push to `main` gets a plan that waits for approval, and then an apply that waits for a second approval.
 * The state bucket has versioning turned on: `aws s3api get-bucket-versioning --bucket foo-ci-tfstate` shows `"Status": "Enabled"`.
 * The scheduled drift run is green when nobody has changed the account by hand.
 
