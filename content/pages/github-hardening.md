@@ -91,6 +91,8 @@ Dependabot opens one grouped pull request per ecosystem, and waits several days 
 
 Some `.asf.yaml` settings fail without any error on the pull request: a team name the tooling cannot read stops every ruleset after it, and errors are reported only by mail. A hook rejects the risky settings before they are merged, and after each merge you confirm that the live settings match the file.
 
+See [Avoid .asf.yaml settings that fail silently](github-hardening-asf-yaml-checks.html).
+
 <h2 id="magpie">Check your repository with Apache Magpie<a class="headerlink" href="#magpie" title="Permanent link">&para;</a></h2>
 
 <a href="https://magpie.apache.org/" target="_blank">Apache Magpie</a>'s repo-health skills include a read-only <a href="https://github.com/apache/magpie/tree/main/plugins/magpie-repo-health/skills/hardening-audit" target="_blank">`hardening-audit`</a> that checks a repository against these hardenings and reports which ones are in place. The matching <a href="https://github.com/apache/magpie/tree/main/plugins/magpie-repo-health/skills/hardening-apply" target="_blank">`hardening-apply`</a> skill prepares the changes for the maintainers to review before anything is written.
