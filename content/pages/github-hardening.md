@@ -63,6 +63,8 @@ Secrets live in GitHub deployment environments instead of repository secrets. Ea
 
 Every secret and every third-party service that receives a token has a known purpose. The ones nothing uses any more are deleted, and jobs that only read get read-only credentials, such as a pull-only registry token.
 
+See [Remove unused secrets and narrow the rest](github-hardening-unused-secrets.html).
+
 <h3 id="oidc">Use short-lived cloud credentials through OIDC<a class="headerlink" href="#oidc" title="Permanent link">&para;</a></h3>
 
 **Done by:** the project, and ASF Infra to delete the old access-key secrets.
