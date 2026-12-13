@@ -57,6 +57,8 @@ A repository whose workflows hold credentials, or run on self-hosted or cloud ru
 
 Secrets live in GitHub deployment environments instead of repository secrets. Each environment lists the branches that may use it, so a workflow on any other branch, or in a pull request, cannot read the secret at all.
 
+See [Move secrets into deployment environments](github-hardening-environments.html).
+
 <h3 id="unused-secrets">Remove unused secrets and narrow the rest<a class="headerlink" href="#unused-secrets" title="Permanent link">&para;</a></h3>
 
 **Done by:** the project, and ASF Infra to delete, replace or rotate secrets.
