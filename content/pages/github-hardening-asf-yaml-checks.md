@@ -9,9 +9,9 @@ Three habits close this gap: a hook refuses the settings known to fail before th
 
 The settings below fail in ways that are easy to miss:
 
-* **A team name.** The tooling cannot read secret teams. A ruleset that names one as a bypass actor (`bypass_teams`, or a `Team` entry in `bypass_actors`) fails with a 403 on the team lookup, and that failure stops every ruleset after it in the file. An environment reviewer of type `Team` has the same problem, and GitHub ignores secret teams as reviewers anyway.
-* **`github.oidc_subject`.** At the time of writing, GitHub refuses the tooling's token (403) when it sets the OIDC subject claim template. The setting is never applied, and the failure ends the GitHub feature run, so every push to the default branch runs it again and mails the same error.
-* **A required status check that no job reports.** Check names are not validated. A misspelt name makes every pull request wait for a check that never comes; on the default branch it also blocks later changes to `.asf.yaml` itself.
+* **A team name.** The tooling cannot read secret teams. A `bypass_teams` entry in a ruleset, or an environment reviewer of type `Team`, fails with a 403 when the tooling looks the team up. That ends the run: no ruleset in the file is applied, nor any setting the tooling applies after it. A raw `bypass_actors` entry of type `Team` is passed to GitHub without a lookup, and is no safer. Name no teams at all.
+* **`github.oidc_subject`.** At the time of writing, GitHub refuses the tooling's token (403) when it sets the OIDC subject claim template. The setting is never applied. Because the run then fails, the tooling does not record the file as applied, so every later push to the default branch runs it again and mails the same error. The settings applied before it, rulesets and environments included, still take effect.
+* **A required status check that no job reports.** Check names are not validated. A misspelt name makes every pull request wait for a check that never comes. On the default branch, when the ruleset has no bypass, it also blocks the pull request that would fix `.asf.yaml`.
 
 What changes:
 
@@ -19,7 +19,7 @@ What changes:
 * Rulesets bypass through the Write repository role, which the tooling can always apply. For an ASF repository these are the committers, the people the team would have named.
 * After each merge, a missing ruleset or environment is noticed within minutes, not months later.
 
-What still works as before: every ruleset, environment and setting you declare is applied, in the same order. Nothing in this page changes who can merge.
+What still works as before: every ruleset, environment and setting you declare is applied, in the same order. Step 1 can widen who may bypass a ruleset: the Write role covers every committer, not only the members of a team. A ruleset that should bind everyone, such as one requiring a reviewed pull request or blocking force-pushes, uses no bypass at all. Nothing else in this page changes who can merge.
 
 What it does not protect against: the hook only knows the settings listed here. Other mistakes still show only in the error mail and in the live settings, which is why step 5 below matters.
 
@@ -41,7 +41,8 @@ What it does not protect against: the hook only knows the settings listed here. 
     ```yaml
     github:
       rulesets:
-        - name: "Default Branch Protection"
+        # Nobody may force-push or delete these branches, so no bypass at all.
+        - name: "Protect main and release branches"
           target: branch
           enforcement: active
           conditions:
@@ -50,13 +51,29 @@ What it does not protect against: the hook only knows the settings listed here. 
                 - "~DEFAULT_BRANCH"
                 - "refs/heads/release/*"
               exclude: []
+          bypass_actors: []
+          rules:
+            - type: deletion
+            - type: non_fast_forward
+        # Committers may merge when CI is broken for a reason the pull request does not cause.
+        - name: "Require prek on main"
+          target: branch
+          enforcement: active
+          conditions:
+            ref_name:
+              include:
+                - "~DEFAULT_BRANCH"
+              exclude: []
           bypass_actors:
             - actor_id: 4
               actor_type: RepositoryRole
               bypass_mode: always
           rules:
-            - type: deletion
-            - type: non_fast_forward
+            - type: required_status_checks
+              parameters:
+                strict_required_status_checks_policy: false
+                required_status_checks:
+                  - context: "prek"
       environments:
         release:
           required_reviewers:
@@ -66,7 +83,7 @@ What it does not protect against: the hook only knows the settings listed here. 
           wait_timer: 0
     ```
 
-    A ruleset that nobody may bypass, such as one requiring a reviewed pull request, uses `bypass_actors: []`.
+    A ruleset that nobody may bypass, such as the first one above or one requiring a reviewed pull request, uses `bypass_actors: []`. See [Protect the default branch with rulesets](github-hardening-branch-rulesets.html) for the full set.
 
 2. **Project:** Add a hook that refuses teams in `.asf.yaml`. Copy the <a href="https://github.com/apache/airflow-ci-infra/blob/main/scripts/check_asf_yaml_no_teams.py" target="_blank">`check_asf_yaml_no_teams.py`</a> script into your repository's `scripts/` directory, make it executable, and add it to `.pre-commit-config.yaml` (prek reads the same file):
 
@@ -85,9 +102,9 @@ What it does not protect against: the hook only knows the settings listed here. 
 
     The script fails on `bypass_teams`, on a `Team` bypass actor and on a `Team` environment reviewer, and prints which ruleset or environment to fix. Run the hooks in CI as well, so a contributor without the hook installed is caught too. If your project has an `AGENTS.md` or contributor guide, record the rule there.
 
-3. **Project:** Leave `github.oidc_subject` out of `.asf.yaml`. Cloud trust policies can match the default subject claim; pin the repository by its numeric owner and repository IDs in the trust policy instead (see [Use short-lived cloud credentials through OIDC](github-hardening.html#oidc)). If the setting is already in your file, remove it in a pull request.
+3. **Project:** Leave `github.oidc_subject` out of `.asf.yaml`. Cloud trust policies can match the default subject claim; pin the repository by its numeric owner and repository IDs in the trust policy instead (see [Use short-lived cloud credentials through OIDC](github-hardening-oidc.html#step-trust)). If the setting is already in your file, remove it in a pull request.
 
-4. **Project:** Make every required status check name equal the name GitHub shows for the job that reports it. That is the job's `name:`, or its ID when it has no `name:`. A job in a matrix adds the matrix values in brackets, and a job in a reusable workflow is shown as `<calling job> / <job>`. A job that reports the check:
+4. **Project:** Make every required status check name equal the name GitHub shows for the job that reports it. That is the job's `name:`, or its ID when it has no `name:`. A job in a matrix adds the matrix values in parentheses, for example `test (3.12, ubuntu-latest)`, and a job in a reusable workflow is shown as `<calling job> / <job>`. A job that reports the check:
 
     ```yaml
     jobs:
@@ -113,7 +130,7 @@ What it does not protect against: the hook only knows the settings listed here. 
             - context: "prek"
     ```
 
-    Before you merge a new required check, open a pull request and copy the name from its checks list, or read it with `gh pr checks <number>`. When you rename a job, change the required check in the same pull request. Try a new required check on a branch other than the default branch first.
+    Before you merge a new required check, open a pull request and copy the name from its checks list, or read it with `gh pr checks <number>`. When you rename a job, change the required check in the same pull request. If you can, first add the required check to a ruleset that targets a test branch, open a pull request against that branch, and confirm that the check is reported and passes.
 
 5. **Project:** After each merge that changes `.asf.yaml`, check that it was applied. The tooling mails errors to the committer and to the project's commits list, with a subject such as "Error while running github feature from main:.asf.yaml". Look for that mail a few minutes after the merge, then read the live settings back (see section 4) and compare them with the file.
 
@@ -137,7 +154,6 @@ gh api repos/<owner>/<repo>/rulesets --jq '.[] | {id, name, enforcement}'
 gh api repos/<owner>/<repo>/rules/branches/main \
   --jq '.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context'
 gh api repos/<owner>/<repo>/environments --jq '.environments[].name'
-gh api repos/<owner>/<repo> --jq '{allow_auto_merge, allow_update_branch, delete_branch_on_merge}'
 ```
 
 Every ruleset in `.asf.yaml` is listed by name, with `enforcement` set to `active`. The required checks on `main` are exactly the ones in the file, and each one appears among the checks of a recent pull request. Every environment in the file exists. `bypass_actors` is only shown to repository administrators; a committer can read `current_user_can_bypass` from `gh api repos/<owner>/<repo>/rulesets/<id>` instead. The same settings are in **Settings → Rules → Rulesets** and **Settings → Environments** if you can open them.
