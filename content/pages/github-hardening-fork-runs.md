@@ -1,7 +1,7 @@
 Title: Keep fork code out of privileged runs
 license: https://www.apache.org/licenses/LICENSE-2.0
 
-This page explains how to keep code from forks away from the jobs that hold credentials or run on self-hosted or cloud runners. Each such job checks that it runs in the repository itself and for a branch of the repository itself. A repository that never needs to run CI for forks also cancels, every few minutes, the fork runs that wait for approval, and keeps the setting that makes every external contributor's run wait for approval.
+Code from a fork must never reach a job that holds credentials or runs on a self-hosted or cloud runner. This page shows three measures that keep it out: a check in each such job, a scheduled workflow that stops fork runs in repositories that never run CI for forks, and the setting that makes fork runs wait for a maintainer's approval.
 
 A pull request from a fork can change any workflow file it runs, including the `if:` that should skip a job. The measures on this page work together so that such a change still never reaches a credential or a privileged runner. This is one of the changes listed in [Hardening your GitHub repositories](github-hardening.html).
 
@@ -12,9 +12,9 @@ The [GitHub Actions Policy](github-actions-policy.html) **MUST** be followed. In
 After this change:
 
 * A pull request from a fork never runs a job that logs in to a cloud account, reads a secret or runs on a self-hosted or cloud runner. The job-level `if:` skips it. GitHub already gives such a run no secrets and no OpenID Connect token; the guard also keeps it off privileged runners, which GitHub does not do for you.
-* A pull request from a fork that edits a workflow to remove the guard still does not run. Its run waits for a maintainer's approval, because every external contributor needs one. In a repository that never runs CI for forks, a scheduled workflow cancels that waiting run within minutes, so nobody approves it by mistake.
-* A fork's own copy of the repository does not run your scheduled or push workflows against your cloud accounts. The `github.repository` check skips them there.
-* Pull requests from forks are never closed automatically. The scheduled workflow only cancels workflow runs. It does not comment, label or close anything, and it never checks out or runs the fork's code.
+* A pull request from a fork that edits a workflow to remove the guard still does not run at once. Its run waits for a maintainer's approval, because every contributor outside the apache GitHub organization needs one. In a repository that never runs CI for forks, a scheduled workflow removes that waiting run within minutes, so it does not wait for someone to approve it by mistake.
+* A fork's own copy of the repository does not try to run your scheduled or push jobs, which would fail there without your credentials. The `github.repository` check skips them.
+* Pull requests from forks are never closed automatically. The scheduled workflow only cancels or deletes workflow runs; deleting a run removes the run, not the pull request. It does not comment, label or close anything, and it never checks out or runs the fork's code.
 
 What still works as before:
 
@@ -22,7 +22,7 @@ What still works as before:
 * Jobs that need no credentials can keep running for forks, on GitHub-hosted runners.
 * Committers open pull requests from branches of the repository itself, and those get the full CI. To run the full CI on a contribution from a fork, a committer reviews the change and pushes it to a branch of the repository.
 
-A job skipped by an `if:` counts as passed for a required status check, so a pull request from a fork can satisfy a required check without CI having run. Read the change before you merge it, or push it to a branch of the repository to get a full run. This change also does not protect against a maintainer who approves or re-runs a fork run on purpose, or against code that a committer pushes to a branch of the repository.
+A job skipped by an `if:` counts as passed for a required status check, so a pull request from a fork can satisfy a required check without CI having run. Read the change before you merge it, or push it to a branch of the repository to get a full run. This change also does not protect against a maintainer who approves or re-runs a fork run on purpose, against code that a committer pushes to a branch of the repository, or against a pull request from an ASF committer's fork. ASF committers of any project are members of the apache GitHub organization, so their fork runs start without approval. The scheduled workflow cancels them within minutes, but they may already have run for those minutes.
 
 <h2 id="steps">2. Set it up<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
 
@@ -50,7 +50,7 @@ jobs:
     # Never from a fork: neither in a fork's own repository nor for a pull request from one.
     if: >-
       github.repository == 'apache/foo' && (
-        github.event_name != 'pull_request' ||
+        !github.event.pull_request ||
         github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-latest
     permissions:
@@ -62,7 +62,7 @@ jobs:
 ```
 
 * `github.repository == 'apache/foo'` skips the job when the workflow runs in a fork's own repository, for example on a push or a schedule there.
-* `github.event.pull_request.head.repo.full_name == github.repository` skips the job for a pull request whose branch lives in a fork.
+* `github.event.pull_request.head.repo.full_name == github.repository` skips the job for a pull request whose branch lives in a fork. Checking `github.event.pull_request` instead of the event name also covers the other pull request events, such as `pull_request_review`.
 
 A job that starts from `workflow_run` checks the run that triggered it instead:
 
@@ -83,12 +83,12 @@ The guard is not the boundary on its own: a pull request from a fork can edit it
     # Runs the pull request's code, so a cloud runner only for branches of apache/foo;
     # pull requests from forks use a GitHub-hosted runner.
     runs-on: >-
-      ${{ (github.event_name != 'pull_request' ||
+      ${{ (!github.event.pull_request ||
       github.event.pull_request.head.repo.full_name == github.repository)
       && '<your self-hosted runner label>' || 'ubuntu-latest' }}
 ```
 
-A self-hosted or cloud runner keeps state, network access or cloud permissions between jobs, which a GitHub-hosted runner does not. ASF projects need Infra to set up self-hosted runners; see [Self-hosted runners](self-hosted-runners.html).
+A self-hosted or cloud runner can keep files between jobs, and often has network access or cloud permissions that a GitHub-hosted runner does not. Code from a fork that runs there can reach them. ASF projects need Infra to set up self-hosted runners; see [Self-hosted runners](self-hosted-runners.html).
 
 <h3 id="step-cancel">Step 3. Cancel fork runs on a schedule<a class="headerlink" href="#step-cancel" title="Permanent link">&para;</a></h3>
 
@@ -96,7 +96,8 @@ A self-hosted or cloud runner keeps state, network access or cloud permissions b
 
 ```yaml
 # Cancels every unfinished workflow run whose code does not come from this repository: the runs
-# of pull requests from forks. It only cancels runs; it never touches the pull requests
+# of pull requests from forks. A run that waits for approval cannot be cancelled, so it is
+# deleted instead. It only cancels or deletes runs; it never touches the pull requests
 # themselves, and it never runs a fork's code.
 name: Cancel fork runs
 
@@ -122,8 +123,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          # Every state a run passes through before it completes, waiting for approval included.
-          # A run whose head repository is gone (a deleted fork) has none, and is cancelled too.
+          # Every state a run passes through before it completes. GitHub reports a run that waits
+          # for approval as completed (action_required), so it cannot be cancelled; it is deleted.
+          # A run whose head repository is gone (a deleted fork) has none, and is handled too.
           for status in action_required requested pending waiting queued in_progress; do
             gh api --paginate "repos/${GH_REPO}/actions/runs?status=${status}&per_page=100" \
               --jq ".workflow_runs[]
@@ -131,14 +133,16 @@ jobs:
                 | [.id, .event, (.head_repository.full_name // \"(deleted)\")] | @tsv"
           done | sort -u | while IFS=$'\t' read -r id event head; do
             echo "Cancelling run ${id} (${event} from ${head})"
-            # A run can finish between the listing and the cancel; that is not an error.
-            gh run cancel "${id}" || echo "::warning::Could not cancel run ${id}"
+            # A completed run cannot be cancelled, so delete it. A run can also finish between
+            # the listing and the cancel; that is not an error.
+            gh run cancel "${id}" 2>/dev/null || gh run delete "${id}" \
+              || echo "::warning::Could not cancel or delete run ${id}"
           done
 ```
 
-The job has only `actions: write`, which it needs to cancel runs. It reads run metadata from the API and checks out nothing. It runs on `ubuntu-slim` and takes seconds.
+GitHub reports a run waiting for approval as completed, so it cannot be cancelled; the workflow deletes it instead. Deleting a run removes the run, not the pull request: the contributor and the maintainers still see the pull request as before. The job has only `actions: write`, which it needs to cancel and delete runs. It reads run metadata from the API and checks out nothing. It runs on `ubuntu-slim` and takes seconds.
 
-GitHub can start scheduled workflows late when it is busy, and turns them off in a public repository with no activity for 60 days. Check the workflow's runs now and then (see the checks below).
+GitHub can start scheduled workflows late when it is busy, and turns them off in a public repository with no activity for 60 days. Check now and then that the workflow still runs (see section 3).
 
 <h3 id="step-approval">Step 4. Require approval for all external contributors<a class="headerlink" href="#step-approval" title="Permanent link">&para;</a></h3>
 
@@ -152,14 +156,14 @@ GitHub can start scheduled workflows late when it is busy, and turns them off in
 * In a repository with the scheduled workflow, no run from a fork stays unfinished for more than a few minutes. This lists the unfinished runs from forks, and should print nothing:
 
     ```bash
-    for status in action_required queued in_progress; do
+    for status in action_required requested pending waiting queued in_progress; do
       gh api "repos/apache/foo/actions/runs?status=${status}&per_page=100" \
         --jq '.workflow_runs[] | select(.head_repository.full_name != "apache/foo") | [.id, .event] | @tsv'
     done
     ```
 
 * The scheduled workflow runs every few minutes and succeeds: `gh run list --repo apache/foo --workflow cancel-fork-runs.yml --limit 5`.
-* A pull request from a fork by someone who has had pull requests merged before still shows "Approve and run workflows". If the runs start without approval, ask Infra to check step 4.
+* A pull request from a fork by someone outside the apache GitHub organization (not an ASF committer) who has had pull requests merged before still shows "Approve and run workflows". If the runs start without approval, ask Infra to check step 4.
 
 <h2 id="examples">4. Examples<a class="headerlink" href="#examples" title="Permanent link">&para;</a></h2>
 
