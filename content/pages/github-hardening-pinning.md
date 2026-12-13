@@ -13,9 +13,9 @@ After the change:
 * A downloaded tool that does not match its recorded checksum stops the job before it runs, even if the download location now serves a different file.
 * Each pin carries a version comment, so a reviewer sees which release a SHA stands for, and Dependabot can propose updates.
 
-Nothing a maintainer relies on stops working. The pinned code is the code that ran before the change. Dependabot keeps the pins current: it opens pull requests that move both the SHA and the version comment, and with the [cooldown](dependabot.html#cooldown) it waits a few days after each release before proposing it.
+Nothing a maintainer relies on stops working. The pinned code is the code that ran before the change. Dependabot keeps the pins current: it opens pull requests that move both the SHA and the version comment, and with a [cooldown](github-hardening-dependabot-cooldown.html) it waits a few days after each release before proposing it.
 
-What it does not protect against: a pin keeps the code you reviewed, but it does not make that code safe. A release that was already malicious when you pinned it stays malicious, and an action that downloads other code at run time can still fetch something new unless it lets you pin that too.
+What it does not protect against: a pin keeps the code you reviewed, but it does not make that code safe. A release that was already malicious when you pinned it stays malicious. An action that itself uses other actions or images by tag, or downloads code when it runs, can still run something new unless it pins those too.
 
 <h2 id="steps">2. Steps<a class="headerlink" href="#steps" title="Permanent link">&para;</a></h2>
 
@@ -29,7 +29,7 @@ Who does what:
 | 4. Install CI tools from lock files or exact versions | Project | Pull request |
 | 5. Let Dependabot keep the pins current | Project | `.github/dependabot.yml` in a pull request |
 
-No step needs Infra. A new external action, or a new version of one, still has to be on the ASF allow list; see [submitting a GitHub Action for approval](github-actions-policy.html#action-approval).
+No step needs Infra. A new external action (outside `actions/*`, `github/*` and `apache/*`), or a new version of one, still has to be on the ASF allow list; see [submitting a GitHub Action for approval](github-actions-policy.html#action-approval).
 
 1. **Project:** Pin every `uses:` to a full 40-character commit SHA, followed by a comment with the version it stands for. Do this for all actions, including those in `actions/*` and `github/*`, and for reusable workflows:
 
@@ -44,7 +44,7 @@ No step needs Infra. A new external action, or a new version of one, still has t
     The policy lets you reference `actions/*` and `github/*` by tag, but a tag can be moved, and pinning them costs nothing once Dependabot updates the pins. Write the exact release in the comment (`# v7.0.1`, not `# v7`), so the comment and the SHA agree. Tools can do the pinning for you:
 
     * <a href="https://docs.zizmor.sh/usage/#auto-fixing-results" target="_blank">`zizmor --fix=all`</a> pins unpinned actions to SHAs in place. It needs a GitHub token (`GH_TOKEN`) to look up the SHAs.
-    * <a href="https://github.com/suzuki-shunsuke/pinact" target="_blank">pinact</a> (`pinact run`) pins actions and reusable workflows and corrects version comments that do not match their SHA.
+    * <a href="https://github.com/suzuki-shunsuke/pinact" target="_blank">pinact</a> (`pinact run`) pins actions and reusable workflows; see its documentation for checking that version comments match their SHA.
     * <a href="https://github.com/davidism/gha-update" target="_blank">gha-update</a>, a Python tool, pins and updates the actions in workflow files.
 
     Review the result like any other change: check that each SHA belongs to the action's own repository and that every pin has a comment naming the matching release.
@@ -78,26 +78,28 @@ No step needs Infra. A new external action, or a new version of one, still has t
         curl -fsSL -o "${HOME}/bin/regctl" \
           "https://github.com/regclient/regclient/releases/download/${REGCTL_VERSION}/regctl-linux-amd64"
         echo "${REGCTL_SHA256}  ${HOME}/bin/regctl" | sha256sum --check --strict
-        chmod 755 ${HOME}/bin/regctl
-        echo "${HOME}/bin" >>${GITHUB_PATH}
+        chmod 755 "${HOME}/bin/regctl"
+        echo "${HOME}/bin" >> "${GITHUB_PATH}"
     ```
 
     For a release asset on GitHub, read the checksum that GitHub records for it:
 
     ```bash
     gh api repos/regclient/regclient/releases/tags/v0.12.0 \
-      --jq '.assets[] | select(.name == "regctl-linux-amd64") | .digest'
+      --jq '.assets[] | select(.name == "regctl-linux-amd64") | .digest | ltrimstr("sha256:")'
     ```
+
+    GitHub returns the digest as `sha256:<checksum>`; `ltrimstr` removes the prefix, so the output can go straight into `REGCTL_SHA256`.
 
     If the release has no `digest` (older releases do not), use the checksum file the project publishes with the release, ideally after checking its signature. Do not pipe a downloaded script into a shell (`curl ... | sh`) and do not check out another repository's branch at run time: copy the script into your repository, or pin it to a commit SHA, so that it is reviewed like your own code.
 
 4. **Project:** Install the tools CI uses from a lock file or at an exact version, not "the latest":
 
     * `pipx run --spec zizmor==1.33.1 zizmor ...` instead of `pipx run zizmor ...`.
-    * `uv sync --locked`, `npm ci` or `pip install -r requirements.txt` with hashes, from a lock file committed to the repository, instead of installing unpinned package names in a `run:` step.
+    * `uv sync --locked`, `npm ci` or `pip install --require-hashes -r requirements.txt`, from a lock file committed to the repository, instead of installing unpinned package names in a `run:` step.
     * A `version:` input on setup actions that would otherwise install their latest release (for example `prek-version: 0.5.5` on the prek action).
 
-5. **Project:** Make sure Dependabot updates the pins. With the `github-actions` ecosystem configured, as the [Dependabot](dependabot.html) page describes, Dependabot opens pull requests that change both the SHA and the version comment. Add the `docker` ecosystem for the digests in your Dockerfiles, and the ecosystems of your lock files. Dependabot does not update tools that a `run:` step downloads; update those by hand, or with a script, when you update the version.
+5. **Project:** Make sure Dependabot updates the pins. With the `github-actions` ecosystem configured, as [Group dependency updates and add a cooldown](github-hardening-dependabot-cooldown.html) and the [Dependabot](dependabot.html) page describe, Dependabot opens pull requests that change both the SHA and the version comment. Add the `docker` ecosystem for the digests in your Dockerfiles, and the ecosystems of your lock files. As far as we know, Dependabot does not update the image digests in a workflow's `container:` and `services:`, so check those by hand. It does not update tools that a `run:` step downloads either; update those by hand, or with a script, when you update the version.
 
 <h2 id="check">3. Check that it worked<a class="headerlink" href="#check" title="Permanent link">&para;</a></h2>
 
@@ -105,13 +107,20 @@ Search the workflows for references that are not pinned:
 
 ```bash
 # uses: lines whose reference is not a 40-character SHA (local ./ actions are fine)
-git grep -n -E 'uses:\s*[^.][^@]*@' .github/ | grep -v -E '@[0-9a-f]{40}'
+git grep -n -E 'uses:[[:space:]]*[^.[:space:]][^@]*@' .github/ | grep -v -E '@[0-9a-f]{40}|docker://'
+
+# docker:// actions without a digest
+git grep -n -E 'uses:[[:space:]]*docker://' .github/ | grep -v '@sha256:'
 
 # container and service images without a digest
-git grep -n -E '^\s*(image|container):' .github/ | grep -v '@sha256:'
+git grep -n -E '^[[:space:]]*(-[[:space:]]*)?image:|container:[[:space:]]*[^[:space:]#]' .github/ | grep -v '@sha256:'
 ```
 
-Both commands print nothing when everything is pinned. [Check workflows with zizmor](github-hardening.html#zizmor) does this on every pull request: its `unpinned-uses` audit reports actions without a SHA, `unpinned-images` reports images without a digest, and `ref-version-mismatch` reports a version comment that does not match its SHA.
+The commands print nothing when everything is pinned. [Check workflows with zizmor](github-hardening-zizmor.html) checks this on every pull request too:
+
+* `unpinned-uses` reports actions that are not pinned to a SHA.
+* `unpinned-images` reports images with no tag or the `latest` tag. It reports every image without a digest only with `--persona=pedantic`.
+* `ref-version-mismatch` reports a version comment that does not match its SHA. It needs a GitHub token to look up the tags, so it runs only when zizmor runs online; with `--offline` it is skipped.
 
 After the next Dependabot run for `github-actions`, its pull request should change SHAs and version comments together, as in <a href="https://github.com/apache/airflow-ci-infra/commit/bb54cab3e27df7164c9e8e7dbcea06b6ad3b7cbc" target="_blank">this update in apache/airflow-ci-infra</a>.
 
