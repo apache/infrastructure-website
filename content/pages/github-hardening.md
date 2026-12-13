@@ -23,6 +23,8 @@ Changes reach the default branch only through an approved pull request. Stale ap
 
 A required status check gates every merge, so a pull request cannot be merged while CI is failing or has not run. Auto-merge is then safe to enable: it merges only the reviewed commit, and only once the required checks have passed.
 
+See [Require CI checks and use auto-merge safely](github-hardening-required-checks.html).
+
 <h2 id="workflows">Workflows<a class="headerlink" href="#workflows" title="Permanent link">&para;</a></h2>
 
 <h3 id="token-permissions">Make the workflow token read-only<a class="headerlink" href="#token-permissions" title="Permanent link">&para;</a></h3>
