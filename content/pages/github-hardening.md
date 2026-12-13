@@ -83,6 +83,8 @@ The cloud resources CI depends on are declared in Terraform or OpenTofu, with pi
 
 Dependabot opens one grouped pull request per ecosystem, and waits several days after a release before proposing it. A compromised release is usually found and withdrawn within those days, before it reaches your repository.
 
+See [Group dependency updates and add a cooldown](github-hardening-dependabot-cooldown.html).
+
 <h2 id="asf-yaml">.asf.yaml<a class="headerlink" href="#asf-yaml" title="Permanent link">&para;</a></h2>
 
 <h3 id="asf-yaml-checks">Avoid .asf.yaml settings that fail silently<a class="headerlink" href="#asf-yaml-checks" title="Permanent link">&para;</a></h3>
