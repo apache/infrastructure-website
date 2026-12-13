@@ -31,6 +31,8 @@ A required status check gates every merge, so a pull request cannot be merged wh
 
 Workflows start from `permissions: {}` or read-only permissions, and each job is granted only the write scopes it uses. `actions/checkout` does not leave the token in the working copy, and GitHub Actions cannot create or approve pull requests.
 
+See [Make the workflow token read-only](github-hardening-token-permissions.html).
+
 <h3 id="pinning">Pin actions, images and downloaded tools<a class="headerlink" href="#pinning" title="Permanent link">&para;</a></h3>
 
 **Done by:** the project.
