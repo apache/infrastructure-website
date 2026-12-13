@@ -17,6 +17,8 @@ Each page marks every step as done either by the **project** (committers and the
 
 Changes reach the default branch only through an approved pull request. Stale approvals are dismissed, the last push needs an approval, and force-pushes and deletions are blocked on the default branch, release branches and release tags. Rulesets are declared in `.asf.yaml`, so the rules are reviewed like any other change.
 
+See [Protect the default branch with rulesets](github-hardening-branch-rulesets.html).
+
 <h3 id="required-checks">Require CI checks and use auto-merge safely<a class="headerlink" href="#required-checks" title="Permanent link">&para;</a></h3>
 
 **Done by:** the project.
