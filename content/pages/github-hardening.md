@@ -75,6 +75,8 @@ Workflows reach cloud accounts through GitHub's OpenID Connect identity instead 
 
 The cloud resources CI depends on are declared in Terraform or OpenTofu, with pinned providers and lock files. Changes are planned for review and applied from the default branch by separate identities, and the state is kept in a locked, versioned remote backend.
 
+See [Manage CI cloud resources as code](github-hardening-infrastructure-as-code.html).
+
 <h2 id="dependencies">Dependencies<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h2>
 
 <h3 id="dependabot-cooldown">Group dependency updates and add a cooldown<a class="headerlink" href="#dependabot-cooldown" title="Permanent link">&para;</a></h3>
