@@ -3,15 +3,15 @@ license: https://www.apache.org/licenses/LICENSE-2.0
 
 This page explains how to make a CI check required for merging into the default branch, and how to turn on auto-merge once that check is in place. A pull request then cannot be merged while CI is failing or has not run, and a maintainer can approve a pull request and let GitHub merge it when CI passes, without coming back to press the button.
 
-Auto-merge merges a pull request as soon as all required reviews and all required status checks pass. Without a required check, "all required checks" is an empty list, so an approved pull request with auto-merge turned on is merged at once, before CI has finished or even started. The required check is what makes auto-merge wait. This is one of the changes listed in [Hardening your GitHub repositories](github-hardening.html).
+Auto-merge merges a pull request as soon as all required reviews and all required status checks pass. Without a required check, the only thing auto-merge waits for is the approval, so it merges the pull request the moment it is approved, before CI has finished or even started. The required check is what makes auto-merge wait for CI. This is one of the changes listed in [Hardening your GitHub repositories](github-hardening.html).
 
 <h2 id="why-safe">1. Why this is safe<a class="headerlink" href="#why-safe" title="Permanent link">&para;</a></h2>
 
 After the change:
 
-* A pull request whose CI failed, was cancelled, or has not reported yet cannot be merged through the merge button or through auto-merge.
-* A pull request that removes or renames the gate job does not get around it: the required check then never reports, and the pull request stays blocked. A change to the gate's list of jobs shows up in the diff, for the reviewer to see.
-* Auto-merge does not let anyone merge something that was not approved. It still needs the approvals the branch rules require. When the rules dismiss stale approvals and require approval of the last push (see [Protect the default branch with rulesets](github-hardening.html#branch-rulesets)), a commit pushed after the approval needs a new approval before auto-merge can complete.
+* A pull request whose CI failed, was cancelled, or has not reported yet cannot be merged through auto-merge. It cannot be merged through the merge button either, unless a committer deliberately bypasses the rule, and GitHub records that bypass.
+* A pull request that removes or renames the gate job does not get around it: the required check then never reports, and the pull request stays blocked. A change to the gate's list of jobs shows up in the diff, for the reviewer to see. A pull request could also add another job with the same name, so the ruleset below accepts the check only when GitHub Actions reports it, and reviewers should read new or renamed jobs in the diff.
+* Auto-merge does not let anyone merge something that was not approved. It still needs the approvals the branch rules require. When the rules dismiss stale approvals and require approval of the last push (see [Protect the default branch with rulesets](github-hardening-branch-rulesets.html)), a commit pushed after the approval needs a new approval before auto-merge can complete.
 
 What still works as before:
 
@@ -19,7 +19,7 @@ What still works as before:
 * When CI is broken for a reason the pull request does not cause, a committer can still merge: the required checks live in a ruleset that the Write role can bypass, and GitHub records each bypass.
 * The pull request branch does not have to be up to date with the default branch before merging, so one merge does not force every open pull request to rebase.
 
-What it does not protect against: a test suite that does not test the change, and a reviewer who approves without reading. Required checks also say nothing about what CI does with credentials; see [Keep fork code out of privileged runs](github-hardening.html#fork-runs).
+What it does not protect against: a test suite that does not test the change, and a reviewer who approves without reading. Required checks also say nothing about what CI does with credentials; see [Keep fork code out of privileged runs](github-hardening-fork-runs.html).
 
 <h2 id="auto-merge">2. How auto-merge treats new pushes<a class="headerlink" href="#auto-merge" title="Permanent link">&para;</a></h2>
 
@@ -34,7 +34,7 @@ When you turn on auto-merge from the command line, pin it to the commit you revi
 gh pr merge <number> --auto --squash --match-head-commit <reviewed-sha>
 ```
 
-If the head has moved since you reviewed it, the command fails instead of turning on auto-merge for a commit you did not read. It only checks the head when you run it. If you need to push to a pull request that has auto-merge on and your repository does not require approval of the last push, turn auto-merge off first, and turn it on again after the new commit is reviewed:
+Use `--merge` or `--rebase` instead of `--squash` if that is the merge method your repository allows. If the head has moved since you reviewed it, the command fails instead of turning on auto-merge for a commit you did not read. It only checks the head when you run it. If you need to push to a pull request that has auto-merge on and your repository does not require approval of the last push, turn auto-merge off first, and turn it on again after the new commit is reviewed:
 
 ```bash
 gh pr view <number> --json autoMergeRequest,headRefOid
@@ -66,7 +66,8 @@ The workflows and `.asf.yaml` are in your repository, so every step is a pull re
     permissions: {}
     concurrency:
       group: ci-${{ github.event.pull_request.number || github.ref }}
-      cancel-in-progress: true
+      # Cancel older runs of a pull request, but let every run on main finish.
+      cancel-in-progress: ${{ github.event_name == 'pull_request' }}
     jobs:
       build:
         runs-on: ubuntu-latest
@@ -117,10 +118,11 @@ The workflows and `.asf.yaml` are in your repository, so every step is a pull re
     Why it is built this way:
 
     * `if: always()` makes the gate run, and fail, when a job it needs failed. Without it, the gate is skipped, and a skipped required check counts as passed.
-    * `cancelled` fails the gate. A job cancelled by a timeout must not count as a pass. A run cancelled because a newer push started a new run only reports on the older commit; GitHub looks at the checks of the pull request's current head, which the new run reports.
+    * `cancelled` fails the gate. A job cancelled by a timeout must not count as a pass. When a new push cancels the previous run, the cancelled result belongs to the old commit. GitHub only looks at the checks of the newest commit, so it does not block the pull request.
     * `skipped` passes, so a job that your workflow skips on purpose with an `if:` (for example, docs-only changes) does not block the merge. If none of your jobs are ever skipped on purpose, remove `skipped` from the list.
+    * List every job of the workflow in `needs:`, not only the last ones (except the jobs in the next point). A job that is skipped because a job it needs failed reports `skipped`, and the gate would let it pass.
     * Leave out of `needs:` the jobs whose result depends on something outside the pull request: a call to an external service, a label, a schedule, or a job that only runs on some events. They can fail or stay pending for reasons the pull request does not cause. Run them in a separate workflow that is not required.
-    * Do not require a workflow that has `paths:` or `branches:` filters. When it does not run, its check never reports, and the pull request waits for it forever. Put the filter inside the workflow, as a job `if:` that the gate treats as skipped, instead.
+    * Do not require a job from a workflow that has `paths:` or `branches:` filters. When it does not run, its check never reports, and the pull request waits for it forever. Put the filter inside the workflow, as a job `if:` that the gate treats as skipped, instead.
 
 2. **Project:** Find the exact name of the check. A required check is matched by name, exactly, and `.asf.yaml` does not validate it. The name is:
 
@@ -131,10 +133,10 @@ The workflows and `.asf.yaml` are in your repository, so every step is a pull re
     Open a pull request and read the names in its checks list, or ask the API for the check runs of a commit that the workflow ran on:
 
     ```bash
-    gh api repos/apache/<repo>/commits/<sha>/check-runs --jq '.check_runs[].name'
+    gh api --paginate repos/apache/<repo>/commits/<sha>/check-runs --jq '.check_runs[].name'
     ```
 
-3. **Project:** Add a ruleset that requires the gate on the default branch, and turn on auto-merge, in one pull request to `.asf.yaml`. Use the raw payload syntax, so the bypass is the Write repository role (`actor_type: RepositoryRole`, `actor_id: 4`) and not a team. Never name a team in `.asf.yaml` (see [Avoid .asf.yaml settings that fail silently](github-hardening.html#asf-yaml-checks)).
+3. **Project:** Add a ruleset that requires the gate on the default branch, and turn on auto-merge, in one pull request to `.asf.yaml`. Use the raw payload syntax, so the bypass is the Write repository role (`actor_type: RepositoryRole`, `actor_id: 4`) and not a team. Never name a team in `.asf.yaml` (see [Avoid .asf.yaml settings that fail silently](github-hardening-asf-yaml-checks.html)).
 
     ```yaml
     github:
@@ -163,12 +165,15 @@ The workflows and `.asf.yaml` are in your repository, so every step is a pull re
               parameters:
                 strict_required_status_checks_policy: false
                 required_status_checks:
+                  # integration_id 15368 is GitHub Actions: a check with the same name
+                  # reported by any other app does not count.
                   - context: "CI passed"
+                    integration_id: 15368
     ```
 
-    Keep the review rules in a separate ruleset with no bypass, as described in [Protect the default branch with rulesets](github-hardening.html#branch-rulesets), so the Write role can skip a broken CI but never the review. `allow_auto_merge` is a repository-wide setting: if pull requests also target release branches, add a ruleset with a required check for those branches too.
+    Keep the review rules in a separate ruleset with no bypass, as described in [Protect the default branch with rulesets](github-hardening-branch-rulesets.html), so the Write role can skip a broken CI but never the review. `allow_auto_merge` is a repository-wide setting: if pull requests also target release branches, add a ruleset with a required check for those branches too.
 
-    Make sure the gate job is already on the default branch, and reporting, before you merge this pull request. A required check that never reports blocks every pull request, including the one that would fix it.
+    Make sure the gate job is already on the default branch, and reporting, before you merge this pull request. A required check that never reports blocks every pull request until a committer bypasses it, and auto-merge never completes.
 
 4. **Project:** After the merge, check that the ruleset was applied, as described in the next section, and check the commits mailing list for a message with the subject "Error while running github feature from main:.asf.yaml".
 
@@ -178,10 +183,10 @@ The workflows and `.asf.yaml` are in your repository, so every step is a pull re
 
 <h2 id="check">5. Check that it worked<a class="headerlink" href="#check" title="Permanent link">&para;</a></h2>
 
-Show the rules that apply to the default branch. The output should list a `required_status_checks` rule whose `required_status_checks` contains exactly the name of your gate job:
+Show the rules that apply to the default branch (replace `<default-branch>` with its name, for example `main`). The output should list a `required_status_checks` rule whose `required_status_checks` contains exactly the name of your gate job, with `integration_id` 15368:
 
 ```bash
-gh api repos/apache/<repo>/rules/branches/main
+gh api repos/apache/<repo>/rules/branches/<default-branch>
 ```
 
 Check that auto-merge is allowed for the repository:
@@ -189,6 +194,8 @@ Check that auto-merge is allowed for the repository:
 ```bash
 gh api repos/apache/<repo> --jq .allow_auto_merge
 ```
+
+If this prints `null`, your token may not be allowed to see the setting; check instead that **Enable auto-merge** appears on an open pull request.
 
 Then open a pull request and look at its checks list: the gate is marked **Required**. Before CI finishes, the merge box says that required checks are expected or in progress, and **Enable auto-merge** is offered. A check marked "Expected — Waiting for status to be reported" that never starts means the name in `.asf.yaml` does not match any job.
 
