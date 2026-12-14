@@ -116,6 +116,7 @@ Apache provides, and Infra maintains, [code repositories](version-control.html) 
   - [Writable Git repositories](project-repo-policy.html)
   - [Apache and GitHub](apache-github.html)
   - [Access roles for GitHub repositories](github-roles.html)
+  - [Hardening your project's GitHub repositories](github-hardening.html)
   
 - Information about [using Subversion](svn-basics.html)
   - <a href="https://svn.apache.org/repos/asf/" target="_blank">Subversion (SVN) repositories</a>
