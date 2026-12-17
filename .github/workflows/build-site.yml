@@ -1,0 +1,24 @@
+name: Build site
+on:
+  pull_request:
+  push:
+    branches:
+      - master
+permissions:
+  contents: read
+concurrency:
+  group: build-site-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      # Builds the site the same way as the publish build, without pushing to asf-site.
+      # Any Pelican error (for example a template that fails to render) fails the job.
+      - uses: apache/infrastructure-actions/pelican@cdf212068923103a2d8eae81a6be1672afac3b40 # main
+        with:
+          publish: 'false'
+          gfm: 'true'
