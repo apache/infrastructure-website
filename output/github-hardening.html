@@ -1,0 +1,196 @@
+<!doctype html>
+<html class="no-js" lang="en" dir="ltr">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="x-ua-compatible" content="ie=edge">
+    <link rel='shortcut icon' type='image/x-icon' href='/extra/favicon.ico' />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hardening your GitHub repositories - Apache Infrastructure Website</title>
+<link href="/css/bootstrap.min.css" rel="stylesheet">
+<link href="/css/fontawesome.all.min.css" rel="stylesheet">
+<link href="/css/headerlink.css" rel="stylesheet">
+<script src="/highlight/highlight.min.js"></script>
+<!-- pagefind search -->
+<link href="/_pagefind/pagefind-ui.css" rel="stylesheet">
+<script src="/_pagefind/pagefind-ui.js" type="text/javascript"></script>
+<script>
+  window.addEventListener('DOMContentLoaded', (event) => {
+      new PagefindUI({ element: "#pagefind-search" });
+  });
+  var pageTitle = '';
+  if(pageTitle === '404'){
+    window.addEventListener('DOMContentLoaded', (event) => {
+        new PagefindUI({ element: "#page-404-search" });
+    });
+  }
+</script>
+<!-- pagefind search box styling -->
+<style type="text/css">
+.search-form {
+	right: 0;
+	left: initial !important;
+        min-width: 25vw;
+	max-width: 90vw;
+	max-height: calc(95vh - 100px);
+	overflow: auto;
+	margin-top: 5px;
+}
+</style>
+  </head>
+  <body class="d-flex flex-column h-100">
+  <main class="flex-shrink-0">
+      <div>
+
+<!-- nav bar -->
+<nav class="navbar navbar-expand-lg navbar-dark bg-dark sticky-top" aria-label="Fifth navbar example">
+    <div class="container-fluid">
+        <a class="navbar-brand" href="/"><img src="https://apache.org/images/feather.png" style="height: 32px;" alt="Apache Software Foundation oak leaf logo"/> Apache Infrastructure</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarADP" aria-controls="navbarADP" aria-expanded="false" aria-label="Toggle navigation">
+            <span class="navbar-toggler-icon"></span>
+        </button>
+
+        <div class="collapse navbar-collapse" id="navbarADP">
+            <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">About</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/infra-news.html">News</a></li>
+                        <li><a class="dropdown-item" href="/blog/">The Infrastructure Blog</a></li>
+                        <li><a class="dropdown-item" href="/roundtable.html">The Infrastructure Roundtable</a></li>
+                        <li><a class="dropdown-item" href="/team.html">About the team</a></li>
+                    </ul>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/policies.html">Policies</a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Services and Tools</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/services.html">Services and Tools</a></li>
+                        <li><a class="dropdown-item" href="https://blocky.apache.org/">Blocky</a></li>
+                        <li><a class="dropdown-item" href="https://whimsy.apache.org/roster/committer/" target="_blank">Committer Search</a></li>
+                        <li><a class="dropdown-item" href="https://infra.apache.org/tools/csp.html">Content Security Policy Builder</a></li>
+                        <li><a class="dropdown-item" href="https://app.datadoghq.com/account/login?next=%2Finfrastructure">DataDog</a></li>
+                    </ul>
+                </li>
+                <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Documentation</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/doc.html">Infra docs</a></li>
+                        <li><a class="dropdown-item" href="/present.html">Infra presentations</a></li>
+                    </ul>
+                </li>
+                  <li class="nav-item dropdown">
+                    <a class="nav-link dropdown-toggle" href="#" data-bs-toggle="dropdown" aria-expanded="false">Contribute</a>
+                    <ul class="dropdown-menu">
+                        <li><a class="dropdown-item" href="/hosting-external-agent.html">Host a Jenkins or Buildbot agent</a></li>
+                        <li><a class="dropdown-item" href="/infra-volunteer.html">Volunteer with Infra</a></li>
+
+                    </ul>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/stats.html">Status</a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" href="/contact.html">Contact Us</a>
+                </li>
+                <li class="nav-item dropdown">
+                    <a href="#" class="nav-link dropdown-toggle d-none d-sm-inline-block" data-bs-toggle="dropdown" data-bs-auto-close="outside" aria-label="Search">
+                        <span class="fa-solid fa-magnifying-glass" aria-hidden="true"></span> Search</a>
+                    <ul class="search-form dropdown-menu">
+                        <li>
+                            <div id="pagefind-search" class="input-group" style="width: 100%; padding: 0 5px;"></div>
+                        </li>
+                    </ul>
+                </li>
+            </ul>
+        </div>
+    </div>
+</nav>    
+
+
+<!-- page contents -->
+<div id="contents">
+    <div class="bg-white p-5 rounded">
+        <div class="col-sm-8 mx-auto">
+          <h1>
+              Hardening your GitHub repositories
+          </h1>
+              <p>This page lists ways a project can better protect its GitHub repositories, CI credentials and releases. Each option limits what a mistake, a malicious pull request or a leaked credential can do. They are independent of each other: you can adopt them one at a time, in any order, and each one helps on its own.</p>
+<p>Each hardening has its own page on the Infra wiki, under <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399680/Hardening+your+GitHub+repositories">Hardening your GitHub repositories</a>, with examples, an explanation of why the change is safe, step-by-step instructions, and a link to a project repository that already uses it.</p>
+<p>Projects <strong>must</strong> follow all parts of the <a href="github-actions-policy.html">GitHub Actions Policy</a>. These hardenings go further than the policy requires, and each one closes a gap that following the policy alone leaves open.</p>
+<p>Each hardening page indicates what the <strong>project</strong> (committers and the PMC, through a pull request or a change to <code>.asf.yaml</code>) does and what <strong>ASF Infra</strong> (settings and secrets that only Infra can change) to activate the protection. For an Infra step, the page tells you what to put in the INFRA Jira ticket.</p>
+<h2 id="branches">Branches and merging<a class="headerlink" href="#branches" title="Permanent link">&para;</a></h2>
+<h3 id="branch-rulesets">Protect the default branch with rulesets<a class="headerlink" href="#branch-rulesets" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra only to repair a release tag or when a ruleset is not applied.</p>
+<p>Changes reach the default branch only through an approved pull request. Stale approvals are dismissed, the last push needs an approval, force-pushes and deletions are blocked on the default branch and release branches, and release tags cannot be moved or deleted. Rulesets are declared in <code>.asf.yaml</code>, so the rules are reviewed like any other change.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399681/Protect+the+default+branch+with+rulesets">Protect the default branch with rulesets</a>.</p>
+<h3 id="required-checks">Require CI checks and use auto-merge safely<a class="headerlink" href="#required-checks" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra only to remove a required check that blocks every pull request.</p>
+<p>A required status check gates every merge, so a pull request cannot be merged while CI is failing or has not run. Auto-merge is then safe to enable: it waits for the required checks and, with the review rules above, a commit pushed after the approval needs a new approval before it is merged.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399683/Require+CI+checks+and+use+auto-merge+safely">Require CI checks and use auto-merge safely</a>.</p>
+<h2 id="workflows">Workflows<a class="headerlink" href="#workflows" title="Permanent link">&para;</a></h2>
+<h3 id="token-permissions">Make the workflow token read-only<a class="headerlink" href="#token-permissions" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra for the repository's default token setting.</p>
+<p>Workflows start from <code>permissions: {}</code> or read-only permissions, and each job is granted only the write scopes it uses. <code>actions/checkout</code> does not leave the token in the working copy, and GitHub Actions cannot create or approve pull requests.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399684/Make+the+workflow+token+read-only">Make the workflow token read-only</a>.</p>
+<h3 id="pinning">Pin actions, images and downloaded tools<a class="headerlink" href="#pinning" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project.</p>
+<p>Every action is pinned to a full commit SHA with a version comment, container images are pinned by digest, and tools a workflow downloads are checked against a checksum. A workflow then runs the code that was reviewed, even if a tag or a download location changes later.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399685/Pin+actions%2C+images+and+downloaded+tools">Pin actions, images and downloaded tools</a>.</p>
+<h3 id="zizmor">Check workflows with zizmor<a class="headerlink" href="#zizmor" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project.</p>
+<p><code>zizmor</code> finds template injection, excessive permissions, unpinned actions and dangerous triggers in workflow files. Running it as a pre-commit or prek hook and as a CI check catches these problems before a workflow change is merged.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399686/Check+workflows+with+zizmor">Check workflows with zizmor</a>.</p>
+<h3 id="fork-runs">Keep forked code out of privileged runs<a class="headerlink" href="#fork-runs" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra for the fork approval setting.</p>
+<p>A repository whose workflows hold credentials, or run on self-hosted or cloud runners, can refuse to run workflows from forks: every job checks that it runs in the repository itself, and a scheduled workflow cancels fork runs that wait for approval. For pull requests from forks that need to comment or publish, see <a href="github-actions-workflow-run.html">Replacing pull_request_target with workflow_run</a>.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399687/Keep+fork+code+out+of+privileged+runs">Keep fork code out of privileged runs</a>.</p>
+<h2 id="secrets">Secrets and credentials<a class="headerlink" href="#secrets" title="Permanent link">&para;</a></h2>
+<h3 id="environments">Move secrets into deployment environments<a class="headerlink" href="#environments" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra to move the secrets.</p>
+<p>Secrets live in GitHub deployment environments instead of repository secrets. Each environment lists the branches that may use it, so a workflow on any other branch, or in a pull request, cannot read the secret at all.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399688/Move+secrets+into+deployment+environments">Move secrets into deployment environments</a>.</p>
+<h3 id="unused-secrets">Remove unused secrets and narrow the rest<a class="headerlink" href="#unused-secrets" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra to delete, replace or rotate secrets.</p>
+<p>Every secret and third-party service that receives a token has a known purpose. Those nothing uses any more are deleted, and jobs that only read get read-only credentials, such as a pull-only registry token.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399689/Remove+unused+secrets+and+narrow+the+rest">Remove unused secrets and narrow the rest</a>.</p>
+<h3 id="oidc">Use short-lived cloud credentials through OIDC<a class="headerlink" href="#oidc" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra to delete the old access-key secrets.</p>
+<p>Workflows reach cloud accounts through GitHub's OpenID Connect identity instead of through stored access keys. The cloud trust policy names the repository, a deployment environment and the audience, so only jobs in that environment can assume the role, and the credentials it gets expire on their own.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399690/Use+short-lived+cloud+credentials+through+OIDC">Use short-lived cloud credentials through OIDC</a>.</p>
+<h3 id="infrastructure-as-code">Manage CI cloud resources as code<a class="headerlink" href="#infrastructure-as-code" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project.</p>
+<p>The cloud resources CI depends on are declared in Terraform or OpenTofu, with pinned providers and lock files. Changes are planned for review and applied from the default branch by separate identities, and the state is kept in a locked, versioned remote backend.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399691/Manage+CI+cloud+resources+as+code">Manage CI cloud resources as code</a>.</p>
+<h2 id="dependencies">Dependencies<a class="headerlink" href="#dependencies" title="Permanent link">&para;</a></h2>
+<h3 id="dependabot-cooldown">Group dependency updates and add a cooldown<a class="headerlink" href="#dependabot-cooldown" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra only if a setting is not applied.</p>
+<p>Dependabot opens one grouped pull request per ecosystem, and waits several days after a release before proposing it. A compromised release is usually found and withdrawn within those days, before it reaches your repository.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399692/Group+dependency+updates+and+add+a+cooldown">Group dependency updates and add a cooldown</a>.</p>
+<h2 id="asf-yaml">.asf.yaml<a class="headerlink" href="#asf-yaml" title="Permanent link">&para;</a></h2>
+<h3 id="asf-yaml-checks">Avoid .asf.yaml settings that fail silently<a class="headerlink" href="#asf-yaml-checks" title="Permanent link">&para;</a></h3>
+<p><strong>Done by:</strong> the project, and ASF Infra only for what <code>.asf.yaml</code> cannot fix.</p>
+<p>Some <code>.asf.yaml</code> settings fail without any error on the pull request: a team name the tooling cannot read makes the whole rulesets update fail, so none of the rulesets in the file are applied, and errors are reported only by mail. A hook rejects the risky settings before they are merged, and after each merge you confirm that the live settings match the file.</p>
+<p>Read more: <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/473399693/Avoid+.asf.yaml+settings+that+fail+silently">Avoid .asf.yaml settings that fail silently</a>.</p>
+<h2 id="magpie">Check your repository with Apache Magpie<a class="headerlink" href="#magpie" title="Permanent link">&para;</a></h2>
+<p><a href="https://magpie.apache.org/" target="_blank">Apache Magpie</a>'s repo-health skills include a read-only <a href="https://github.com/apache/magpie/tree/main/plugins/magpie-repo-health/skills/hardening-audit" target="_blank"><code>hardening-audit</code></a> that checks a repository against these hardenings and reports which ones are in place, using the measures in its <a href="https://github.com/apache/magpie/blob/main/tools/repo-hardening/src/repo_hardening/catalogue.toml" target="_blank">catalogue</a>. Each wiki page names the catalogue measures it covers. The matching <a href="https://github.com/apache/magpie/tree/main/plugins/magpie-repo-health/skills/hardening-apply" target="_blank"><code>hardening-apply</code></a> skill prepares the changes for the maintainers to review before anything is written.</p>
+
+        </div>
+      </div>
+    </div>    
+    <!-- footer -->
+    <div class="row">
+      <div class="large-12 medium-12 columns">
+        <p style="font-style: italic; font-size: 0.8rem; text-align: center;">
+          `pages/github-hardening.md` (<a href="https://github.com/apache/infrastructure-website/tree/master/content/pages/github-hardening.md">edit</a>)<br/>
+          Copyright 2026, <a href="https://www.apache.org/">The Apache Software Foundation</a>, Licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.<br/>
+          Apache&reg; and the Apache logo are trademarks of The Apache Software Foundation.
+        </p>
+      </div>
+    </div>
+    <script type="application/ecmascript" src="/js/bootstrap.bundle.min.js" integrity="sha384-OERcA2EqjJCMA+/3y+gxIOqMEjwtxJY7qPCqsdltbNJuaOe923+mo//f6V8Qbsw3"></script>      </div>
+  </main>
+    <script>hljs.initHighlightingOnLoad();</script>
+  </body>
+</html>

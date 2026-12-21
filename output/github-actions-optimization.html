@@ -163,6 +163,11 @@
 <td><a href="#runs-on">Self-hosted runners with RunsOn</a></td>
 <td><strong>Experimental</strong></td>
 <td>Expected to move at least 40% of the heaviest jobs off shared runners</td>
+</tr>
+<tr>
+<td><a href="#cancel-merged">Cancel the runs of merged pull requests</a></td>
+<td><strong>Proposed</strong></td>
+<td>Stops runs that keep going after their pull request has merged</td>
 </tr></tbody></table>
 <h2 id="basics">Start with the basics<a class="headerlink" href="#basics" title="Permanent link">&para;</a></h2>
 <p>These changes take minutes and often recover a lot of capacity on their own. They come from Infra's <a href="https://cwiki.apache.org/confluence/spaces/INFRA/pages/430408443/GitHub+Actions+Recommended+Practices" target="_blank">GitHub Actions Recommended Practices</a>. The aim is that each workflow runs for as little time as possible, and that as few of your project's workflows as possible run at the same time.</p>
@@ -292,6 +297,49 @@
 </ul>
 <p>RunsOn offers two modes. Fleet adds a GitHub runner group restricted to selected workflows, but GitHub matches those workflows by ref, so runs of a pull request (<code>refs/pull/N/merge</code>) never qualify, and Fleet then covers only canary and push runs. Airflow chose Flex on a hardened stack, as described above, which is also how Infra already runs RunsOn for pull requests in other ASF repositories.</p>
 <p>Airflow references: <a href="https://cwiki.apache.org/confluence/x/-JXwGg" target="_blank">AIP-118: Self-hosted runners for Apache Airflow CI</a> and its <a href="https://cwiki.apache.org/confluence/spaces/AIRFLOW/pages/451974672/AIP-118+Appendix+%E2%80%94+evidence+and+implementation+details" target="_blank">appendix with evidence and implementation details</a>, the <a href="https://lists.apache.org/thread/t6cr2gnmnxk3pczoklm954zzy2wcn98d" target="_blank">AIP-119 discussion</a> on cost guardrails, the implementation and its security review in <a href="https://github.com/apache/airflow/pull/74889" target="_blank">apache/airflow#74889</a>, and the earlier full-CI experiment in <a href="https://github.com/apache/airflow/pull/74714" target="_blank">apache/airflow#74714</a>. See also RunsOn's own <a href="https://runs-on.com" target="_blank">documentation</a> on security for public repositories.</p>
+<h3 id="cancel-merged">Cancel the runs of merged pull requests (proposed)<a class="headerlink" href="#cancel-merged" title="Permanent link">&para;</a></h3>
+<p><strong>Status: proposed.</strong> Results will be added here once it has been used in production for a while.</p>
+<p>Merging a pull request does not stop its <code>pull_request</code> runs. A maintainer often merges as soon as the checks they need are green, while slower jobs of the same run are still queued or running. Those jobs keep holding runners for a result nobody reads, because the change is already on its target branch. A concurrency group does not help: the merge does not start a new run in the pull request's group.</p>
+<p>A workflow triggered by <code>push</code> can cancel them. Merging pushes a commit to the target branch, so the workflow starts right after the merge, looks up the pull request of that commit and cancels its unfinished <code>pull_request</code> runs. A <code>push</code> run has a token that can write to the base repository, so it can also cancel the runs of pull requests from forks. Things to get right:</p>
+<ul>
+<li><strong>Match runs by the head of the pull request.</strong> The <code>pull_requests</code> field of a run is empty when the pull request comes from a fork, so filter the runs by the head commit and head repository of the merged pull request instead.</li>
+<li><strong>Only cancel runs created before the merge.</strong> Workflows triggered by the merge itself, for example on the <code>closed</code> event, are meant to run.</li>
+<li><strong>Skip heads that an open pull request still uses.</strong> The same commit can be the head of another pull request, for example one that targets a different branch.</li>
+<li><strong>Force-cancel what does not stop.</strong> A job that ignores the cancellation keeps its runner. Use the <a href="https://docs.github.com/en/rest/actions/workflow-runs#force-cancel-a-workflow-run" target="_blank">force-cancel endpoint</a> to cancel a run that continues after a normal cancel.</li>
+</ul>
+<p>A minimal version, which needs write access only to <code>actions</code>. List the branches that your pull requests merge into under <code>branches</code>:</p>
+<pre><code class="language-yaml">name: Cancel the runs of merged pull requests
+on:
+  push:
+    branches: [main]
+permissions:
+  actions: write
+  contents: read
+  pull-requests: read
+jobs:
+  cancel:
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          gh api "repos/$REPO/commits/$SHA/pulls" \
+            --jq '.[] | select(.merged_at != null) | [.head.repo.full_name, .head.sha, .merged_at] | @tsv' |
+          while IFS=$'\t' read -r head_repo head_sha merged_at; do
+            open=$(gh pr list -R "$REPO" --state open --search "$head_sha" --json headRefOid \
+              --jq "[.[] | select(.headRefOid == \"$head_sha\")] | length")
+            [[ "$open" == 0 ]] || continue
+            for status in queued in_progress; do
+              gh api --paginate "repos/$REPO/actions/runs?event=pull_request&amp;head_sha=$head_sha&amp;status=$status" \
+                --jq ".workflow_runs[] | select(.head_repository.full_name == \"$head_repo\" and .created_at &lt; \"$merged_at\") | .id"
+            done | while read -r id; do
+              gh run cancel "$id" -R "$REPO"
+            done
+          done
+</code></pre>
 <h2 id="magpie">Audit your workflows with Apache Magpie<a class="headerlink" href="#magpie" title="Permanent link">&para;</a></h2>
 <p><a href="https://magpie.apache.org/" target="_blank">Apache Magpie</a> is a set of skills for the AI agent a maintainer already uses, built at the ASF for the work of running a project. Its <a href="https://github.com/apache/magpie/blob/main/docs/repo-health/README.md" target="_blank">repo-health skills</a> let a PMC audit its repositories without writing anything to them: each skill reads the repository, reports what it found, and proposes changes that the maintainers decide on.</p>
 <p>The <a href="https://github.com/apache/magpie/tree/main/plugins/magpie-repo-health/skills/workflow-optimization" target="_blank"><code>workflow-optimization</code></a> skill uses this page as its source. It reads one repository's workflows, <code>.asf.yaml</code> and Dependabot configuration, and a week of its GitHub Actions run history, and checks them against the techniques above. The result is a prioritised plan: what is broken, what runs more jobs than it needs to, what is quick hygiene, and what needs the community to agree first. Each finding names the file and line it is about and the run numbers behind it, and the plan suggests how to split the changes into pull requests.</p>
@@ -313,6 +361,7 @@
     <div class="row">
       <div class="large-12 medium-12 columns">
         <p style="font-style: italic; font-size: 0.8rem; text-align: center;">
+          `pages/github-actions-optimization.md` (<a href="https://github.com/apache/infrastructure-website/tree/master/content/pages/github-actions-optimization.md">edit</a>)<br/>
           Copyright 2026, <a href="https://www.apache.org/">The Apache Software Foundation</a>, Licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.<br/>
           Apache&reg; and the Apache logo are trademarks of The Apache Software Foundation.
         </p>

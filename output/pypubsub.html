@@ -116,11 +116,11 @@
           <h1>
               Subscribe to Apache Software Foundation infrastructure events
           </h1>
-              <p>The ASF employs a plain-text publisher/subscriber service called <strong>PyPubSub</strong>, at <code>pubsub.apache.org:2069</code>, which lists most events that happen within the Foundation's infrastructure.</p>
-<p>Currently, the service streams the following events:</p>
+              <p>The ASF employs a plain-text publisher/subscriber service called <strong><a href="https://github.com/apache/infrastructure-pypubsub" target="_blank">PyPubSub</a></strong>, at <code>pubsub.apache.org:2069</code>, which lists most events that happen within the Foundation's infrastructure.</p>
+<p>Currently, <a href="https://github.com/apache/infrastructure-p6/tree/production/modules/pypubsub" target="_blank">the service</a> streams the following events:</p>
 <ul>
-<li>Subversion commits</li>
-<li>Git commits and pushes</li>
+<li>Subversion commits (through its <a href="https://github.com/apache/infrastructure-p6/blob/production/modules/subversion_server/files/pubsub/commit-hook.py" target="_blank">hook</a>)</li>
+<li>Git commits and pushes (through its <a href="https://github.com/apache/infrastructure-p6/blob/production/modules/gitbox/files/asfgit/package/hooks/pypubsub.py" target="_blank">gitbox hook</a>)</li>
 <li>Emails to publicly archived lists</li>
 <li>JIRA updates</li>
 <li>Pull Requests and Issues from GitHub</li>
@@ -319,7 +319,7 @@ end
 <p>To learn more, or just get some questions answered, please contact us at <code>users@infra.apache.org</code>, and we'll try our best to help you out.</p>
 <h2>Acknowledgements</h2>
 <p>PyPubSub is based on <a href="https://paul.querna.org/articles/2010/10/22/evolution-of-apaches-websites/">SvnPubSub</a>
-and <a href="https://github.com/Humbedooh/gitpubsub/blob/master/README.md" target="_blank">gitpubsub</a>. We wish to thank the Subversion project for building the precursor to this service.</p>
+and <a href="https://github.com/Humbedooh/gitpubsub/blob/master/README.md" target="_blank">gitpubsub</a>. We wish to thank the Apache Subversion project for building the precursor to this service.</p>
 
         </div>
       </div>
@@ -328,6 +328,7 @@ and <a href="https://github.com/Humbedooh/gitpubsub/blob/master/README.md" targe
     <div class="row">
       <div class="large-12 medium-12 columns">
         <p style="font-style: italic; font-size: 0.8rem; text-align: center;">
+          `pages/pypubsub.md` (<a href="https://github.com/apache/infrastructure-website/tree/master/content/pages/pypubsub.md">edit</a>)<br/>
           Copyright 2026, <a href="https://www.apache.org/">The Apache Software Foundation</a>, Licensed under the <a href="https://www.apache.org/licenses/LICENSE-2.0">Apache License, Version 2.0</a>.<br/>
           Apache&reg; and the Apache logo are trademarks of The Apache Software Foundation.
         </p>
