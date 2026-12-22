@@ -26,14 +26,45 @@ github:
     - website
     - pelican
   protected_tags: []
+  pull_requests:
+    allow_auto_merge: true
   rulesets:
     # Applies to the default branch only; Buildbot pushes to asf-site directly
     - name: "Require pull requests"
-      type: branch
-      restrict_deletion: true
-      restrict_force_push: true
-      required_pull_request_reviews:
-        required_approving_review_count: 0
+      target: branch
+      enforcement: active
+      conditions:
+        ref_name:
+          include:
+            - "~DEFAULT_BRANCH"
+          exclude: []
+      # Bypass works only when merging a pull request, never for direct pushes
+      bypass_actors:
+        - actor_type: RepositoryRole
+          actor_id: 5  # admin
+          bypass_mode: pull_request
+        - actor_type: RepositoryRole
+          actor_id: 2  # maintain
+          bypass_mode: pull_request
+        - actor_type: RepositoryRole
+          actor_id: 4  # write
+          bypass_mode: pull_request
+      rules:
+        - type: deletion
+        - type: non_fast_forward
+        - type: pull_request
+          parameters:
+            required_approving_review_count: 0
+            dismiss_stale_reviews_on_push: false
+            require_code_owner_review: false
+            require_last_push_approval: false
+            required_review_thread_resolution: false
+        - type: required_status_checks
+          parameters:
+            strict_required_status_checks_policy: false
+            required_status_checks:
+              - context: prek
+              - context: build
 
 notifications:
   commits:              commits@infra.apache.org
