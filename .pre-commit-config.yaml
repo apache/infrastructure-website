@@ -13,3 +13,8 @@ repos:
         language: system
         files: ^content/blog/
         pass_filenames: false
+      - id: check-template-html
+        name: Check for unbalanced HTML tags in templates
+        entry: python3 tools/check_template_html.py
+        language: system
+        files: ^content/theme/templates/.*\.html$
