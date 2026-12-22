@@ -26,6 +26,14 @@ github:
     - website
     - pelican
   protected_tags: []
+  rulesets:
+    # Applies to the default branch only; Buildbot pushes to asf-site directly
+    - name: "Require pull requests"
+      type: branch
+      restrict_deletion: true
+      restrict_force_push: true
+      required_pull_request_reviews:
+        required_approving_review_count: 0
 
 notifications:
   commits:              commits@infra.apache.org
