@@ -2701,4 +2701,76 @@ The ASF Infrastructure Team will be upgrading the Confluence instance powering &
 &lt;p&gt;Still a few things to sort out, but blogs.apache.org is mostly ready.&lt;/p&gt;
 &lt;p&gt;Any project that wants a blog, please can a PMC member email infra or create a jira issue.&lt;/p&gt;
 &lt;p&gt;Thanks and Enjoy!&lt;/p&gt;
+</content><category term="blog"></category></entry><entry><title>README</title><link href="https://infra.apache.org/blog/README.html" rel="alternate"></link><published>1981-01-01T00:00:00+00:00</published><updated>1981-01-01T00:00:00+00:00</updated><author><name></name></author><id>tag:infra.apache.org,1981-01-01:/blog/README.html</id><summary type="html">&lt;p&gt;========&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href="index.md"&gt;index.md&lt;/a&gt; is the wheelhouse for the blog. There you define the general title and which template the blog is using.&lt;/li&gt;
+&lt;li&gt;The &lt;a href="https://github.com/apache/infrastructure-website/blob/master/content/theme/templates/blog.html"&gt;blog's template&lt;/a&gt; defines the look and feel of the blog page, and also calls the blog articles for display.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Blog entry metadata&lt;/h3&gt;
+&lt;p&gt;Metadata includes the title of the …&lt;/p&gt;</summary><content type="html">&lt;p&gt;========&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;&lt;a href="index.md"&gt;index.md&lt;/a&gt; is the wheelhouse for the blog. There you define the general title and which template the blog is using.&lt;/li&gt;
+&lt;li&gt;The &lt;a href="https://github.com/apache/infrastructure-website/blob/master/content/theme/templates/blog.html"&gt;blog's template&lt;/a&gt; defines the look and feel of the blog page, and also calls the blog articles for display.&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Blog entry metadata&lt;/h3&gt;
+&lt;p&gt;Metadata includes the title of the entry and the date it was published. Pelican supports a large number of metadata fields, some of which support searching and filtering when you are looking for specific information.&lt;/p&gt;
+&lt;p&gt;Required metadata: For each blog entry, make sure you provide the following metadata at the top of the file:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;layout: post&lt;/li&gt;
+&lt;li&gt;title: the article's title&lt;/li&gt;
+&lt;li&gt;date: the date the post first appeared (yyyy-mm-dd)&lt;/li&gt;
+&lt;li&gt;permalink: a short phrase identifying the post&lt;/li&gt;
+&lt;li&gt;category: content category. Only provide ONE for each blog post. Current options are &lt;code&gt;event&lt;/code&gt;, &lt;code&gt;general&lt;/code&gt;, &lt;code&gt;infra&lt;/code&gt;, &lt;code&gt;policy&lt;/code&gt;, &lt;code&gt;projects&lt;/code&gt;, &lt;code&gt;security&lt;/code&gt;, &lt;code&gt;service&lt;/code&gt;, &lt;code&gt;tools&lt;/code&gt;. &lt;em&gt;note: filtering is not enabled yet.&lt;/em&gt;&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;These metadata fields are available, but are currently optional for the Infra blog:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;author: content author, when there is just one&lt;/li&gt;
+&lt;li&gt;authors: separate the names of multiple content authors with commas&lt;/li&gt;
+&lt;li&gt;keywords: content keywords, separated by commas (HTML content only)&lt;/li&gt;
+&lt;li&gt;modified: the most recent date of changes to the post (yyyy-mm-dd)&lt;/li&gt;
+&lt;li&gt;slug: identifier used in URLs and translations&lt;/li&gt;
+&lt;li&gt;status: options are &lt;code&gt;draft&lt;/code&gt;, &lt;code&gt;hidden&lt;/code&gt;, or &lt;code&gt;published&lt;/code&gt;&lt;/li&gt;
+&lt;li&gt;summary: brief description for use on index pages&lt;/li&gt;
+&lt;li&gt;tags: content tags, separated by commas&lt;/li&gt;
+&lt;li&gt;url: URL to use for this article&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;Pelican supports these tags, which the Infra blog does not use:&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;lang: content language ID&lt;/li&gt;
+&lt;li&gt;save_as: save content to this relative file path&lt;/li&gt;
+&lt;li&gt;template: template to use to generate content&lt;/li&gt;
+&lt;li&gt;translation (true or false)&lt;/li&gt;
+&lt;/ul&gt;
+&lt;p&gt;The first line of the file should have this metadata, at a minimum:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-text"&gt;  layout: post title: THE ENTRY'S TITLE date: 2010-01-01 permalink: KEY WORDS FROM THE TITLE category CATEGORY
+&lt;/code&gt;&lt;/pre&gt;
+&lt;p&gt;Note that the title does not need a period at its end.&lt;/p&gt;
+&lt;p&gt;For better readability as you are editing, you can lay out the metadata using multiple lines:&lt;/p&gt;
+&lt;pre&gt;&lt;code class="language-yaml"&gt;layout: post
+title: THE ENTRY'S TITLE
+date: 2010-01-01
+permalink: KEY WORDS FROM THE TITLE
+category CATEGORY
+&lt;/code&gt;&lt;/pre&gt;
+&lt;h3&gt;Creating a blog entry&lt;/h3&gt;
+&lt;p&gt;To create an entry, create an .md file in this folder. The file's name should probably be like the permalink for the entry.&lt;/p&gt;
+&lt;ul&gt;
+&lt;li&gt;
+&lt;p&gt;give the file a meaningful title that does not duplicate one we have used already.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Starting at the first line of the file, add metadata for the entry, as described above.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;Write your entry using Markdown.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;If you do not want to publish the blog post as soon as you commit it to the repository, set the metadata &lt;code&gt;status: draft&lt;/code&gt;. When you are ready to publish the post, change the status to &lt;code&gt;published&lt;/code&gt; or remove the &lt;code&gt;status&lt;/code&gt; metadata altogether. Then commit the file.&lt;/p&gt;
+&lt;/li&gt;
+&lt;li&gt;
+&lt;p&gt;You can edit the entry at any time. Updating an older entry does not move it to the top of the blog's display.&lt;/p&gt;
+&lt;/li&gt;
+&lt;/ul&gt;
+&lt;h3&gt;Making use of the search feature&lt;/h3&gt;
+&lt;p&gt;The search feature is not currently enabled for the ASF blog. As soon as it available, information on preparing your blog post to be searchable will appear here.&lt;/p&gt;
 </content><category term="blog"></category></entry></feed>
