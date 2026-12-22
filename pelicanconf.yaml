@@ -9,6 +9,7 @@ theme: content/theme
 setup:
   ignore:
     - theme
+    - README.md
   postrun:
     - /bin/bash pagefind.sh
 plugins:
