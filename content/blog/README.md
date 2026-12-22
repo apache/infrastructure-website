@@ -1,4 +1,4 @@
-## The Infra Blog
+title: README
 
 - [index.md](index.md) is the wheelhouse for the blog. There you define the general title and which template the blog is using.
 - The <a href="https://github.com/apache/infrastructure-website/blob/master/content/theme/templates/blog.html">blog's template</a> defines the look and feel of the blog page, and also calls the blog articles for display.
