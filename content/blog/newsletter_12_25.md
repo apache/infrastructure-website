@@ -1,6 +1,6 @@
 title: Inside Infra December 2025 
 date: '2025-12-30' 
-permalink: newsletter1224 layout: post
+permalink: newsletter1225 layout: post
 
 **Welcome to Inside Infra for December, 2025**
 
