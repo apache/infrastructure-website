@@ -39,7 +39,7 @@ Here are resources that may help you navigate the ASF's infrastructure and polic
 - [Release download pages](release-download-pages.html)
 - [Assembling LICENSE and NOTICE files](licensing-howto.html)
 - General information about [content distribution](mirrors.html)
-- [Handling cryptography within an ASF release](crypto.html)
+- <a href="https://www.apache.org/legal/crypto.html" target="_blank">Handling cryptography within an ASF release</a>
 - [Deploying a self-hosted runner](self-hosted-runners.html)
 
 ### Website, blog and wiki
